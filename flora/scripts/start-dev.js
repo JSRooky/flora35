@@ -7,7 +7,13 @@ watchHelpDocs();
 
 const child = spawn(
   "npx",
-  ["cross-env", "GENERATE_SOURCEMAP=false", "react-scripts", "start"],
+  [
+    "cross-env",
+    "REACT_APP_NEW_YEAR_PREVIEW=1",
+    "GENERATE_SOURCEMAP=false",
+    "react-scripts",
+    "start"
+  ],
   {
     stdio: "inherit",
     shell: true,

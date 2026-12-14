@@ -1,9 +1,23 @@
 const MOSCOW_TIME_ZONE = "Europe/Moscow";
 const HOUR_MS = 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
+const FRONT_START_OFFSET_HOURS = 12;
+const FRONT_END_OFFSET_HOURS = 2;
 export const NEW_YEAR_PREVIEW_DURATION_MS = 5 * 60 * 1000;
 
-// Approximate meridians between Russia's time zones; tree colors use each city's IANA zone.
+/** Широтный отрезок линии фронта (и выборка для clip-path). */
+export const NEW_YEAR_FRONT_SOUTH_LATITUDE = 40;
+export const NEW_YEAR_FRONT_NORTH_LATITUDE = 83;
+
+/**
+ * Западный край прохода по России (меридиан UTC+2 / Калининград).
+ * После него night-подложка закрывает всю видимую область.
+ */
+export const NEW_YEAR_FRONT_WEST_LONGITUDE = 20;
+
+// Приближённые меридианы между часовыми поясами России.
+// Цвет ёлок и night-split идут по долготе этой линии, а не по IANA-зоне города:
+// так иконка меняется синхронно с визуальным фронтом на карте.
 const FRONT_LONGITUDES_BY_UTC_OFFSET = [
   { offset: 12, longitude: 169 },
   { offset: 11, longitude: 145 },
@@ -15,7 +29,7 @@ const FRONT_LONGITUDES_BY_UTC_OFFSET = [
   { offset: 5, longitude: 60 },
   { offset: 4, longitude: 48 },
   { offset: 3, longitude: 28 },
-  { offset: 2, longitude: 20 }
+  { offset: 2, longitude: NEW_YEAR_FRONT_WEST_LONGITUDE }
 ];
 
 const dateFormatters = new Map();
@@ -78,11 +92,7 @@ export function hasCelebratedNewYear(date, timeZone) {
   return getZonedDateParts(date, timeZone).year >= eventYear;
 }
 
-export function getNewYearFrontLongitude(date) {
-  const eventYear = getNewYearEventYear(date);
-  const newYearUtc = Date.UTC(eventYear, 0, 1);
-  const timestamp = date.getTime();
-
+function getFrontLongitudeAtTimestamp(timestamp, newYearUtc) {
   for (let index = 0; index < FRONT_LONGITUDES_BY_UTC_OFFSET.length - 1; index += 1) {
     const east = FRONT_LONGITUDES_BY_UTC_OFFSET[index];
     const west = FRONT_LONGITUDES_BY_UTC_OFFSET[index + 1];
@@ -96,4 +106,27 @@ export function getNewYearFrontLongitude(date) {
   }
 
   return null;
+}
+
+export function getNewYearFrontLongitude(date) {
+  const eventYear = getNewYearEventYear(date);
+  return getFrontLongitudeAtTimestamp(date.getTime(), Date.UTC(eventYear, 0, 1));
+}
+
+export function hasNewYearFrontPassedLongitude(date, longitude) {
+  const eventYear = getNewYearEventYear(date);
+  const newYearUtc = Date.UTC(eventYear, 0, 1);
+  const timestamp = date.getTime();
+  const sweepStart = newYearUtc - FRONT_START_OFFSET_HOURS * HOUR_MS;
+  const sweepEnd = newYearUtc - FRONT_END_OFFSET_HOURS * HOUR_MS;
+
+  if (timestamp < sweepStart) {
+    return false;
+  }
+  if (timestamp >= sweepEnd) {
+    return true;
+  }
+
+  const frontLongitude = getFrontLongitudeAtTimestamp(timestamp, newYearUtc);
+  return frontLongitude !== null && longitude >= frontLongitude;
 }

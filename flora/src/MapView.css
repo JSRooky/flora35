@@ -10,6 +10,11 @@
   display: none !important;
 }
 
+.new-year-night-map .mapboxgl-ctrl-logo,
+.new-year-night-map .mapboxgl-ctrl-attrib {
+  display: none !important;
+}
+
 .yandex-basemap-logo {
   position: fixed;
   left: 10px;
@@ -120,13 +125,30 @@
 }
 
 .new-year-legend__swatch--after {
-  background: #101a2b;
+  background: #050914;
 }
 
 .new-year-legend__schedule {
   display: block;
   margin-top: 5px;
   color: #cbd5e1;
+}
+
+.new-year-tree-marker__image {
+  display: block;
+  transform: scale(1);
+  transform-origin: center bottom;
+  transition: transform 180ms ease;
+}
+
+.new-year-tree-marker:hover .new-year-tree-marker__image {
+  transform: scale(2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-year-tree-marker__image {
+    transition: none;
+  }
 }
 
 .point-hover-tooltip.mapboxgl-popup {

@@ -6406,7 +6406,7 @@ export default function MapView() {
         });
 
         try {
-          const cleanupNewYearLayer = await addNewYearLayer(
+          const cleanupNewYearLayer = addNewYearLayer(
             mapInstance,
             () => map.current === mapInstance
           );

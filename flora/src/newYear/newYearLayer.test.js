@@ -3,9 +3,12 @@ import {
   getNewYearPreviewDate,
   getNewYearPreviewEventYear,
   hasCelebratedNewYear,
+  hasNewYearFrontPassedLongitude,
   isNewYearLayerActive,
   NEW_YEAR_PREVIEW_DURATION_MS
 } from "./newYearTime";
+import { makePlacesFeatureCollection } from "./newYearPlaces";
+import { getNightMapClipPath } from "./newYearMapSplit";
 
 describe("New Year map layer schedule", () => {
   test("turns on at 00:01 and turns off at 08:00 Moscow time", () => {
@@ -30,6 +33,21 @@ describe("New Year map layer schedule", () => {
     expect(getNewYearFrontLongitude(new Date("2026-12-31T22:00:00Z"))).toBeNull();
   });
 
+  test("changes each city tree color when the divider passes its longitude", () => {
+    const justBeforePetropavlovsk = new Date("2026-12-31T12:25:00Z");
+    const justAfterPetropavlovsk = new Date("2026-12-31T12:26:00Z");
+
+    expect(
+      hasNewYearFrontPassedLongitude(new Date("2026-12-31T11:59:00Z"), 20)
+    ).toBe(false);
+    expect(hasNewYearFrontPassedLongitude(justBeforePetropavlovsk, 158.62751)).toBe(false);
+    expect(hasNewYearFrontPassedLongitude(justAfterPetropavlovsk, 158.62751)).toBe(true);
+    expect(hasNewYearFrontPassedLongitude(justBeforePetropavlovsk, 177.5103)).toBe(true);
+    expect(
+      hasNewYearFrontPassedLongitude(new Date("2026-12-31T22:00:00Z"), 20)
+    ).toBe(true);
+  });
+
   test("simulates the full New Year sweep in preview mode", () => {
     const eventYear = getNewYearPreviewEventYear(new Date("2026-12-14T09:00:00Z"));
     const start = getNewYearPreviewDate(eventYear, 0);
@@ -42,5 +60,31 @@ describe("New Year map layer schedule", () => {
     expect(getNewYearFrontLongitude(middle)).not.toBeNull();
     expect(getNewYearFrontLongitude(end)).toBeNull();
     expect(hasCelebratedNewYear(end, "Europe/Kaliningrad")).toBe(true);
+  });
+
+  test("places icons only at regional centers", () => {
+    const places = makePlacesFeatureCollection(new Date("2026-12-31T12:00:00Z"));
+
+    expect(places.features).toHaveLength(89);
+    expect(places.features.every((feature) => feature.properties.regionalCenter)).toBe(true);
+  });
+
+  test("clips Night to the side east of the moving front", () => {
+    const map = {
+      getContainer: () => ({ getBoundingClientRect: () => ({ width: 100, height: 100 }) }),
+      getCenter: () => ({ lng: 50, lat: 50 }),
+      project: (coordinate) => {
+        const [longitude, latitude] = Array.isArray(coordinate)
+          ? coordinate
+          : [coordinate.lng, coordinate.lat];
+        return { x: longitude, y: 100 - latitude };
+      }
+    };
+
+    const clipPath = getNightMapClipPath(map, 50);
+
+    expect(clipPath).toMatch(/^polygon\(/);
+    expect(clipPath).toContain("100.000% 0.000%");
+    expect(clipPath).toContain("100.000% 100.000%");
   });
 });
