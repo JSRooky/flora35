@@ -26,10 +26,7 @@ export function initMap(container) {
 
   const map = new mapboxgl.Map({
     container,
-    style: "mapbox://styles/epoxyde/cmxn2xvee006q01pd54wbcxbp",
-    // Свежие стили Studio часто включают globe — для Flora нужна плоская карта
-    // (фильтры, split day/night по долготе, fitBounds по России).
-    projection: "mercator",
+    style: "mapbox://styles/epoxyde/cmrj0xcli00b501si30ge42bj",
     center: DEFAULT_MAP_CENTER,
     zoom: DEFAULT_MAP_ZOOM,
     // Подписи Mapbox Streets: русский, иначе локальное имя объекта.
