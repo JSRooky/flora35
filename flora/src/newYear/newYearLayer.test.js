@@ -18,7 +18,7 @@ describe("New Year map layer schedule", () => {
     expect(isNewYearLayerActive(new Date("2027-01-01T05:00:00Z"))).toBe(false);
   });
 
-  test("uses each settlement's local time to switch its tree", () => {
+  test("hasCelebratedNewYear follows each settlement's IANA zone", () => {
     const atKamchatkaMidnight = new Date("2026-12-31T12:00:00Z");
 
     expect(hasCelebratedNewYear(atKamchatkaMidnight, "Asia/Kamchatka")).toBe(true);
@@ -33,7 +33,7 @@ describe("New Year map layer schedule", () => {
     expect(getNewYearFrontLongitude(new Date("2026-12-31T22:00:00Z"))).toBeNull();
   });
 
-  test("changes each city tree color when the divider passes its longitude", () => {
+  test("tree colors follow the divider longitude, not IANA zones", () => {
     const justBeforePetropavlovsk = new Date("2026-12-31T12:25:00Z");
     const justAfterPetropavlovsk = new Date("2026-12-31T12:26:00Z");
 
@@ -46,6 +46,12 @@ describe("New Year map layer schedule", () => {
     expect(
       hasNewYearFrontPassedLongitude(new Date("2026-12-31T22:00:00Z"), 20)
     ).toBe(true);
+
+    const places = makePlacesFeatureCollection(justAfterPetropavlovsk);
+    const petropavlovsk = places.features.find(
+      (feature) => feature.geometry.coordinates[0] === 158.62751
+    );
+    expect(petropavlovsk.properties.afterNewYear).toBe(true);
   });
 
   test("simulates the full New Year sweep in preview mode", () => {
