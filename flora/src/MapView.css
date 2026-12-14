@@ -180,6 +180,7 @@
 
 .new-year-tree-marker__bend {
   --tree-bend: 0deg;
+  --slice-overlap: 2px;
   display: none;
   position: absolute;
   inset: 0;
@@ -194,13 +195,13 @@
   position: absolute;
   left: 0;
   width: 100%;
-  height: calc(var(--tree-h) / var(--n));
+  height: calc(var(--tree-h) / var(--n) + var(--slice-overlap));
   transform-origin: center bottom;
   transform: rotate(calc(var(--tree-bend) / var(--n)));
   background-image: var(--tree-image);
   background-repeat: no-repeat;
   background-size: 100% var(--tree-h);
-  background-position: center calc((var(--n) - 1 - var(--i)) * 100% / (var(--n) - 1));
+  background-position: center calc(var(--slice-overlap) - var(--tree-h) + (var(--i) + 1) * var(--tree-h) / var(--n));
   pointer-events: auto;
 }
 
@@ -209,7 +210,7 @@
 }
 
 .new-year-tree-marker__slice > .new-year-tree-marker__slice {
-  bottom: 100%;
+  bottom: calc(100% - var(--slice-overlap));
 }
 
 .new-year-tree-marker__slice-svg {

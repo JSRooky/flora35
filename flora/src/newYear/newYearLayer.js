@@ -20,6 +20,7 @@ const TREE_LAYER_ID = "new-year-trees";
 const TREE_COLOR_IMAGE_ID = "new-year-tree-color";
 const TREE_GRAY_IMAGE_ID = "new-year-tree-gray";
 const TREE_BEND_SLICES = 14;
+const TREE_SLICE_OVERLAP_PX = 2;
 const CHECK_INTERVAL_MS = 1_000;
 const NIGHT_STYLE_URL = "mapbox://styles/epoxyde/cmxn93b3u007401pdcb9v7n4y";
 const TREE_ICON_SIZE = 0.225;
@@ -190,6 +191,7 @@ function createTreeBend(url) {
   bend.className = "new-year-tree-marker__bend";
   bend.style.setProperty("--n", String(TREE_BEND_SLICES));
   bend.style.setProperty("--tree-h", `${TREE_ICON_SIZE_PX}px`);
+  bend.style.setProperty("--slice-overlap", `${TREE_SLICE_OVERLAP_PX}px`);
   bend.style.setProperty("--tree-image", `url("${url}")`);
 
   let parent = bend;
@@ -234,8 +236,10 @@ function createColorTreeBend(template) {
   bend.className = "new-year-tree-marker__bend";
   bend.style.setProperty("--n", String(TREE_BEND_SLICES));
   bend.style.setProperty("--tree-h", `${TREE_ICON_SIZE_PX}px`);
+  bend.style.setProperty("--slice-overlap", `${TREE_SLICE_OVERLAP_PX}px`);
 
-  const band = 512 / TREE_BEND_SLICES;
+  const band = TREE_IMAGE_SIZE / TREE_BEND_SLICES;
+  const overlapUser = (TREE_SLICE_OVERLAP_PX * TREE_IMAGE_SIZE) / TREE_ICON_SIZE_PX;
   let parent = bend;
   for (let index = 0; index < TREE_BEND_SLICES; index += 1) {
     const slice = document.createElement("span");
@@ -246,8 +250,11 @@ function createColorTreeBend(template) {
     svg.removeAttribute("id");
     svg.setAttribute("width", "100%");
     svg.setAttribute("height", "100%");
-    svg.setAttribute("viewBox", `0 ${band * (TREE_BEND_SLICES - 1 - index)} 512 ${band}`);
-    svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
+    svg.setAttribute(
+      "viewBox",
+      `0 ${band * (TREE_BEND_SLICES - 1 - index) - overlapUser} ${TREE_IMAGE_SIZE} ${band + overlapUser}`
+    );
+    svg.setAttribute("preserveAspectRatio", "none");
     svg.classList.add("new-year-tree-marker__slice-svg");
     slice.appendChild(svg);
     parent.appendChild(slice);
