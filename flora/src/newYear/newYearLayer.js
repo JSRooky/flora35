@@ -16,6 +16,10 @@ import { getNightMapClipPath } from "./newYearMapSplit";
 const PLACES_SOURCE_ID = "new-year-places";
 const FRONT_SOURCE_ID = "new-year-front";
 const FRONT_LAYER_ID = "new-year-front-line";
+const TREE_LAYER_ID = "new-year-trees";
+const TREE_COLOR_IMAGE_ID = "new-year-tree-color";
+const TREE_GRAY_IMAGE_ID = "new-year-tree-gray";
+const TREE_BEND_SLICES = 14;
 const CHECK_INTERVAL_MS = 1_000;
 const NIGHT_STYLE_URL = "mapbox://styles/epoxyde/cmxn93b3u007401pdcb9v7n4y";
 const TREE_ICON_SIZE = 0.225;
@@ -107,24 +111,197 @@ function getTreeImageUrl(afterNewYear) {
   return `${publicUrl}/images/new-year-tree-${colorVariant}.svg`;
 }
 
-function createTreeMarker(map, feature) {
+function loadTreeImage(map, imageId, url) {
+  try {
+    if (map.hasImage?.(imageId)) {
+      return Promise.resolve();
+    }
+  } catch {
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        if (!map.getStyle() || map.hasImage(imageId)) {
+          resolve();
+          return;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = TREE_IMAGE_SIZE;
+        canvas.height = TREE_IMAGE_SIZE;
+        const context = canvas.getContext("2d", { willReadFrequently: true });
+        context.drawImage(image, 0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE);
+        map.addImage(imageId, context.getImageData(0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE), {
+          pixelRatio: TREE_IMAGE_PIXEL_RATIO
+        });
+      } catch {
+        // Карта могла успеть уничтожиться, пока SVG грузился.
+      }
+      resolve();
+    };
+    image.onerror = () => resolve();
+    image.src = url;
+  });
+}
+
+function treeLayerDefinition() {
+  return {
+    id: TREE_LAYER_ID,
+    type: "symbol",
+    source: PLACES_SOURCE_ID,
+    layout: {
+      "icon-image": ["case", ["get", "afterNewYear"], TREE_COLOR_IMAGE_ID, TREE_GRAY_IMAGE_ID],
+      "icon-size": TREE_ICON_SIZE,
+      "icon-anchor": "bottom",
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-pitch-alignment": "viewport",
+      "icon-rotation-alignment": "viewport",
+      visibility: "none"
+    },
+    paint: {
+      "icon-opacity": ["case", ["boolean", ["feature-state", "hover"], false], 0, 1],
+      "icon-opacity-transition": { duration: 0, delay: 0 }
+    }
+  };
+}
+
+function ensureTreeIcons(map) {
+  return Promise.all([
+    loadTreeImage(map, TREE_COLOR_IMAGE_ID, getTreeImageUrl(true)),
+    loadTreeImage(map, TREE_GRAY_IMAGE_ID, getTreeImageUrl(false))
+  ]).then(() => {
+    try {
+      if (!map.getStyle() || !map.getSource(PLACES_SOURCE_ID) || map.getLayer(TREE_LAYER_ID)) {
+        return;
+      }
+      map.addLayer(treeLayerDefinition());
+    } catch {
+      // Источник уже снят вместе со стилем.
+    }
+  });
+}
+
+function createTreeBend(url) {
+  const bend = document.createElement("div");
+  bend.className = "new-year-tree-marker__bend";
+  bend.style.setProperty("--n", String(TREE_BEND_SLICES));
+  bend.style.setProperty("--tree-h", `${TREE_ICON_SIZE_PX}px`);
+  bend.style.setProperty("--tree-image", `url("${url}")`);
+
+  let parent = bend;
+  for (let index = 0; index < TREE_BEND_SLICES; index += 1) {
+    const slice = document.createElement("span");
+    slice.className = "new-year-tree-marker__slice";
+    slice.style.setProperty("--i", String(index));
+    parent.appendChild(slice);
+    parent = slice;
+  }
+
+  return bend;
+}
+
+let colorTreeTemplate = null;
+let colorTreeTemplateRequest = null;
+
+function loadColorTreeTemplate() {
+  if (colorTreeTemplate) {
+    return Promise.resolve(colorTreeTemplate);
+  }
+  if (!colorTreeTemplateRequest) {
+    colorTreeTemplateRequest = fetch(getTreeImageUrl(true))
+      .then((response) => response.text())
+      .then((markup) => {
+        const documentFragment = new DOMParser().parseFromString(markup, "image/svg+xml");
+        const svg = documentFragment.documentElement;
+        svg.querySelectorAll("circle").forEach((circle, index) => {
+          circle.classList.add("new-year-tree-ornament");
+          circle.style.setProperty("--ornament-index", String(index));
+        });
+        colorTreeTemplate = svg;
+        return svg;
+      })
+      .catch(() => null);
+  }
+  return colorTreeTemplateRequest;
+}
+
+function createColorTreeBend(template) {
+  const bend = document.createElement("div");
+  bend.className = "new-year-tree-marker__bend";
+  bend.style.setProperty("--n", String(TREE_BEND_SLICES));
+  bend.style.setProperty("--tree-h", `${TREE_ICON_SIZE_PX}px`);
+
+  const band = 512 / TREE_BEND_SLICES;
+  let parent = bend;
+  for (let index = 0; index < TREE_BEND_SLICES; index += 1) {
+    const slice = document.createElement("span");
+    slice.className = "new-year-tree-marker__slice";
+    slice.style.setProperty("--i", String(index));
+
+    const svg = template.cloneNode(true);
+    svg.removeAttribute("id");
+    svg.setAttribute("width", "100%");
+    svg.setAttribute("height", "100%");
+    svg.setAttribute("viewBox", `0 ${band * (TREE_BEND_SLICES - 1 - index)} 512 ${band}`);
+    svg.setAttribute("preserveAspectRatio", "xMidYMin meet");
+    svg.classList.add("new-year-tree-marker__slice-svg");
+    slice.appendChild(svg);
+    parent.appendChild(slice);
+    parent = slice;
+  }
+
+  return bend;
+}
+
+function createTreeHoverMarker(afterNewYear) {
   const element = document.createElement("div");
   element.className = "new-year-tree-marker";
+  element.classList.toggle("new-year-tree-marker--color", afterNewYear);
 
+  const anchor = document.createElement("div");
+  anchor.className = "new-year-tree-marker__anchor";
+
+  const scaler = document.createElement("div");
+  scaler.className = "new-year-tree-marker__scaler";
+  scaler.style.setProperty("--tree-size", `${TREE_ICON_SIZE_PX}px`);
+
+  const url = getTreeImageUrl(afterNewYear);
   const image = document.createElement("img");
   image.className = "new-year-tree-marker__image";
   image.alt = "";
-  image.dataset.variant = feature.properties.afterNewYear ? "color" : "gray";
-  image.src = getTreeImageUrl(feature.properties.afterNewYear);
-  image.style.width = `${TREE_ICON_SIZE_PX}px`;
-  image.style.height = `${TREE_ICON_SIZE_PX}px`;
-  element.appendChild(image);
+  image.draggable = false;
+  image.src = url;
 
-  const marker = new mapboxgl.Marker({ element, anchor: "bottom" })
-    .setLngLat(feature.geometry.coordinates)
-    .addTo(map);
+  const bend =
+    afterNewYear && colorTreeTemplate ? createColorTreeBend(colorTreeTemplate) : createTreeBend(url);
+  scaler.append(image, bend);
+  anchor.appendChild(scaler);
+  element.append(anchor);
 
-  return { marker, element, image };
+  return { element, image, bend };
+}
+
+function setTreeHoverVariant(hoverMarker, afterNewYear) {
+  hoverMarker.element.classList.toggle("new-year-tree-marker--color", afterNewYear);
+  const url = getTreeImageUrl(afterNewYear);
+  hoverMarker.image.src = url;
+  const hasSvgBend = Boolean(hoverMarker.bend.querySelector(".new-year-tree-marker__slice-svg"));
+  if (afterNewYear && colorTreeTemplate && !hasSvgBend) {
+    const bend = createColorTreeBend(colorTreeTemplate);
+    hoverMarker.bend.replaceWith(bend);
+    hoverMarker.bend = bend;
+  } else if (!afterNewYear && hasSvgBend) {
+    const bend = createTreeBend(url);
+    hoverMarker.bend.replaceWith(bend);
+    hoverMarker.bend = bend;
+  } else if (!hasSvgBend) {
+    hoverMarker.bend.style.setProperty("--tree-image", `url("${url}")`);
+  }
+  hoverMarker.color = afterNewYear;
 }
 
 function createRussiaBounds() {
@@ -153,7 +330,8 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     return () => {};
   }
 
-  // Пустой source только ради attribution GeoNames (ёлки — HTML-маркеры).
+  // Ёлки рисуются символьным слоем вместе с кадром карты, а не DOM-маркерами:
+  // Marker при движении откладывает сдвиг на следующий кадр и иконки плывут.
   map.addSource(PLACES_SOURCE_ID, {
     type: "geojson",
     data: EMPTY_FEATURE_COLLECTION,
@@ -197,12 +375,15 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   let originalCamera = null;
   let cameraChangedByUser = false;
   let activeEventCamera = false;
-  const treeMarkers = new Map();
   let nightMap = null;
   let nightMapContainer = null;
   let nightMapReady = false;
-  let nightMapSyncFrame = null;
   let currentFrontFeatureCollection = EMPTY_FEATURE_COLLECTION;
+  let currentPlaces = EMPTY_FEATURE_COLLECTION;
+  let treeLayerVisible = false;
+  let disposed = false;
+  const hoverMarkers = new Map();
+  let activeHoverId = null;
 
   const updateNightMapClip = (date = currentDate) => {
     if (!nightMapContainer) {
@@ -236,22 +417,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     updateNightMapClip();
   };
 
-  const scheduleNightMapSync = () => {
-    if (!nightMap || nightMapSyncFrame !== null) {
-      return;
-    }
-
-    nightMapSyncFrame = window.requestAnimationFrame(() => {
-      nightMapSyncFrame = null;
-      synchronizeNightMap();
-    });
-  };
-
   const destroyNightMap = () => {
-    if (nightMapSyncFrame !== null) {
-      window.cancelAnimationFrame(nightMapSyncFrame);
-      nightMapSyncFrame = null;
-    }
     if (nightMap) {
       nightMap.remove();
       nightMap = null;
@@ -274,7 +440,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     nightMapContainer.style.height = "100%";
     nightMapContainer.style.pointerEvents = "none";
     const canvasContainer = map.getCanvasContainer();
-    const firstMarker = canvasContainer.querySelector(".mapboxgl-marker");
+    const firstMarker = canvasContainer.querySelector(".mapboxgl-marker, .new-year-tree-marker");
     canvasContainer.insertBefore(nightMapContainer, firstMarker);
     updateNightMapClip();
 
@@ -299,6 +465,10 @@ export function addNewYearLayer(map, isMapActive = () => true) {
         return;
       }
 
+      createdNightMap.addSource(PLACES_SOURCE_ID, {
+        type: "geojson",
+        data: currentPlaces
+      });
       createdNightMap.addSource(FRONT_SOURCE_ID, {
         type: "geojson",
         data: currentFrontFeatureCollection
@@ -314,10 +484,253 @@ export function addNewYearLayer(map, isMapActive = () => true) {
           "line-blur": 0.25
         }
       });
+      ensureTreeIcons(createdNightMap).then(() => {
+        if (disposed || nightMap !== createdNightMap) {
+          return;
+        }
+        applyTreeLayerVisibility(createdNightMap);
+        hoverMarkers.forEach((_marker, featureId) => {
+          setTreeHoverStateOnMap(createdNightMap, featureId, true);
+        });
+      });
       nightMapReady = true;
-      scheduleNightMapSync();
+      synchronizeNightMap();
     });
-    scheduleNightMapSync();
+    synchronizeNightMap();
+  };
+
+  const applyTreeLayerVisibility = (targetMap) => {
+    if (targetMap?.getLayer?.(TREE_LAYER_ID)) {
+      targetMap.setLayoutProperty(TREE_LAYER_ID, "visibility", treeLayerVisible ? "visible" : "none");
+    }
+  };
+
+  const setTreeHoverStateOnMap = (targetMap, featureId, hover) => {
+    if (!targetMap?.getSource?.(PLACES_SOURCE_ID) || featureId == null) {
+      return;
+    }
+    try {
+      targetMap.setFeatureState({ source: PLACES_SOURCE_ID, id: featureId }, { hover });
+    } catch {
+      // Набор точек мог обновиться раньше, чем состояние наведения.
+    }
+  };
+
+  const setTreeHoverState = (featureId, hover) => {
+    setTreeHoverStateOnMap(map, featureId, hover);
+    if (nightMapReady) {
+      setTreeHoverStateOnMap(nightMap, featureId, hover);
+    }
+  };
+
+  const positionHoverMarkers = () => {
+    hoverMarkers.forEach((marker) => {
+      const point = map.project(marker.lngLat);
+      marker.element.style.transform = `translate(${point.x}px, ${point.y}px)`;
+    });
+  };
+
+  const removeHoverMarker = (featureId) => {
+    const marker = hoverMarkers.get(featureId);
+    if (!marker) {
+      return;
+    }
+    marker.cleanup?.();
+    marker.token += 1;
+    hoverMarkers.delete(featureId);
+    setTreeHoverState(featureId, false);
+    marker.element.remove();
+    if (activeHoverId === featureId) {
+      activeHoverId = null;
+    }
+  };
+
+  const removeTreeHover = () => {
+    [...hoverMarkers.keys()].forEach((featureId) => removeHoverMarker(featureId));
+  };
+
+  const watchHoverTransition = (marker, onDone) => {
+    marker.cleanup?.();
+    const scaler = marker.element.querySelector(".new-year-tree-marker__scaler");
+    const duration = Number.parseFloat(window.getComputedStyle(scaler).transitionDuration) || 0;
+    if (duration === 0) {
+      onDone();
+      return;
+    }
+
+    const token = marker.token;
+    let settled = false;
+    const finish = () => {
+      if (settled || marker.token !== token) {
+        return;
+      }
+      settled = true;
+      onDone();
+    };
+    const onTransitionEnd = (event) => {
+      if (event.target === scaler && event.propertyName === "transform") {
+        finish();
+      }
+    };
+    scaler.addEventListener("transitionend", onTransitionEnd);
+    const timer = window.setTimeout(finish, duration * 1000 + 80);
+    marker.cleanup = () => {
+      settled = true;
+      scaler.removeEventListener("transitionend", onTransitionEnd);
+      window.clearTimeout(timer);
+    };
+  };
+
+  const beginGrow = (marker) => {
+    marker.phase = "growing";
+    marker.releaseAfterGrow = false;
+    marker.token += 1;
+    marker.cleanup?.();
+    marker.cleanup = null;
+    const token = marker.token;
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        if (marker.token !== token || !hoverMarkers.has(marker.featureId)) {
+          return;
+        }
+        marker.element.classList.add("new-year-tree-marker--grown");
+        watchHoverTransition(marker, () => {
+          if (marker.phase !== "growing") {
+            return;
+          }
+          marker.phase = "grown";
+          if (marker.releaseAfterGrow) {
+            marker.releaseAfterGrow = false;
+            beginShrink(marker, false);
+          }
+        });
+      });
+    });
+  };
+
+  const beginShrink = (marker, waitForGrow) => {
+    if (!marker || marker.phase === "shrinking") {
+      return;
+    }
+    if (waitForGrow && marker.phase === "growing") {
+      marker.releaseAfterGrow = true;
+      return;
+    }
+
+    const scaler = marker.element.querySelector(".new-year-tree-marker__scaler");
+    const duration = Number.parseFloat(window.getComputedStyle(scaler).transitionDuration) || 0;
+    if (duration === 0 || !marker.element.classList.contains("new-year-tree-marker--grown")) {
+      removeHoverMarker(marker.featureId);
+      return;
+    }
+
+    marker.phase = "shrinking";
+    marker.releaseAfterGrow = false;
+    marker.token += 1;
+    marker.element.classList.remove("new-year-tree-marker--grown");
+    watchHoverTransition(marker, () => {
+      if (marker.phase === "shrinking") {
+        removeHoverMarker(marker.featureId);
+      }
+    });
+  };
+
+  const markerFromEvent = (event) => {
+    const target = event.originalEvent
+      ? document.elementFromPoint(event.originalEvent.clientX, event.originalEvent.clientY)
+      : null;
+    const host = target?.closest?.(".new-year-tree-marker");
+    if (!host) {
+      return null;
+    }
+    return hoverMarkers.get(Number(host.dataset.featureId)) ?? null;
+  };
+
+  const showTreeHover = (feature) => {
+    const featureId = feature.id;
+    const afterNewYear = Boolean(feature.properties?.afterNewYear);
+    let marker = hoverMarkers.get(featureId);
+
+    if (!marker) {
+      if (activeHoverId != null && activeHoverId !== featureId) {
+        beginShrink(hoverMarkers.get(activeHoverId), true);
+      }
+      const created = createTreeHoverMarker(afterNewYear);
+      created.element.dataset.featureId = String(featureId);
+      map.getCanvasContainer().appendChild(created.element);
+      created.element.getBoundingClientRect();
+      marker = {
+        ...created,
+        featureId,
+        lngLat: feature.geometry.coordinates,
+        color: afterNewYear,
+        phase: "growing",
+        releaseAfterGrow: false,
+        token: 0,
+        cleanup: null
+      };
+      hoverMarkers.set(featureId, marker);
+      setTreeHoverState(featureId, true);
+      activeHoverId = featureId;
+      beginGrow(marker);
+      positionHoverMarkers();
+      return;
+    }
+
+    marker.lngLat = feature.geometry.coordinates;
+    if (marker.color !== afterNewYear) {
+      setTreeHoverVariant(marker, afterNewYear);
+    }
+    if (marker.phase === "shrinking") {
+      beginGrow(marker);
+    } else if (marker.phase === "growing") {
+      marker.releaseAfterGrow = false;
+    }
+    if (activeHoverId != null && activeHoverId !== featureId) {
+      beginShrink(hoverMarkers.get(activeHoverId), true);
+    }
+    activeHoverId = featureId;
+    positionHoverMarkers();
+  };
+
+  const handleTreeMouseMove = (event) => {
+    if (!treeLayerVisible || map.isMoving() || !map.getLayer(TREE_LAYER_ID)) {
+      return;
+    }
+
+    const hoveredMarker = markerFromEvent(event);
+    if (hoveredMarker && hoveredMarker.featureId === activeHoverId) {
+      if (hoveredMarker.phase === "shrinking") {
+        beginGrow(hoveredMarker);
+      } else if (hoveredMarker.phase === "growing") {
+        hoveredMarker.releaseAfterGrow = false;
+      }
+      return;
+    }
+
+    const feature = map.queryRenderedFeatures(event.point, { layers: [TREE_LAYER_ID] })[0];
+    if (feature && feature.id != null) {
+      showTreeHover(feature);
+      return;
+    }
+
+    if (hoveredMarker) {
+      if (hoveredMarker.phase === "shrinking") {
+        beginGrow(hoveredMarker);
+      } else if (hoveredMarker.phase === "growing") {
+        hoveredMarker.releaseAfterGrow = false;
+      }
+      if (activeHoverId != null && activeHoverId !== hoveredMarker.featureId) {
+        beginShrink(hoverMarkers.get(activeHoverId), true);
+      }
+      activeHoverId = hoveredMarker.featureId;
+      return;
+    }
+
+    if (activeHoverId != null) {
+      beginShrink(hoverMarkers.get(activeHoverId), false);
+      activeHoverId = null;
+    }
   };
 
   const handleUserMoveStart = (event) => {
@@ -325,10 +738,14 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       cameraChangedByUser = true;
     }
   };
-  const handleMapCameraChange = () => scheduleNightMapSync();
+  const handleMapCameraChange = () => {
+    positionHoverMarkers();
+    synchronizeNightMap();
+  };
   map.on("movestart", handleUserMoveStart);
   map.on("move", handleMapCameraChange);
   map.on("resize", handleMapCameraChange);
+  map.on("mousemove", handleTreeMouseMove);
 
   const update = (date = getCurrentDate()) => {
     currentDate = date;
@@ -367,22 +784,32 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       wasVisible = visible;
     }
 
-    const places = makePlacesFeatureCollection(currentDate);
-    places.features.forEach((feature) => {
-      let treeMarker = treeMarkers.get(feature.id);
-      if (!treeMarker) {
-        treeMarker = createTreeMarker(map, feature);
-        treeMarkers.set(feature.id, treeMarker);
-      } else {
-        treeMarker.marker.setLngLat(feature.geometry.coordinates);
-        const variant = feature.properties.afterNewYear ? "color" : "gray";
-        if (treeMarker.image.dataset.variant !== variant) {
-          treeMarker.image.dataset.variant = variant;
-          treeMarker.image.src = getTreeImageUrl(feature.properties.afterNewYear);
+    currentPlaces = makePlacesFeatureCollection(currentDate);
+    treeLayerVisible = visible;
+    const placesSource = map.getSource(PLACES_SOURCE_ID);
+    if (placesSource) {
+      placesSource.setData(currentPlaces);
+    }
+    applyTreeLayerVisibility(map);
+    if (nightMapReady && nightMap.getSource(PLACES_SOURCE_ID)) {
+      nightMap.getSource(PLACES_SOURCE_ID).setData(currentPlaces);
+      applyTreeLayerVisibility(nightMap);
+    }
+    if (!visible) {
+      removeTreeHover();
+    } else {
+      hoverMarkers.forEach((marker, featureId) => {
+        setTreeHoverState(featureId, true);
+        const hoveredFeature = currentPlaces.features.find((feature) => feature.id === featureId);
+        if (!hoveredFeature) {
+          return;
         }
-      }
-      treeMarker.element.style.display = visible ? "" : "none";
-    });
+        const afterNewYear = Boolean(hoveredFeature.properties.afterNewYear);
+        if (afterNewYear !== marker.color) {
+          setTreeHoverVariant(marker, afterNewYear);
+        }
+      });
+    }
 
     const frontSource = map.getSource(FRONT_SOURCE_ID);
     if (frontSource) {
@@ -403,6 +830,22 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     updateNightMapClip(currentDate);
   };
 
+  ensureTreeIcons(map).then(() => {
+    if (!disposed) {
+      applyTreeLayerVisibility(map);
+    }
+  });
+  loadColorTreeTemplate().then(() => {
+    if (disposed || !colorTreeTemplate) {
+      return;
+    }
+    hoverMarkers.forEach((marker) => {
+      if (marker.color) {
+        setTreeHoverVariant(marker, true);
+      }
+    });
+  });
+
   update();
   const timer = window.setInterval(() => {
     const date = getCurrentDate();
@@ -419,14 +862,16 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   }, CHECK_INTERVAL_MS);
 
   return () => {
+    disposed = true;
     window.clearInterval(timer);
+    removeTreeHover();
     destroyNightMap();
-    treeMarkers.forEach(({ marker }) => marker.remove());
-    treeMarkers.clear();
     map.off("movestart", handleUserMoveStart);
     map.off("move", handleMapCameraChange);
     map.off("resize", handleMapCameraChange);
+    map.off("mousemove", handleTreeMouseMove);
     map.removeControl(legendControl);
+    removeLayerIfExists(map, TREE_LAYER_ID);
     removeLayerIfExists(map, FRONT_LAYER_ID);
     removeSourceIfExists(map, FRONT_SOURCE_ID);
     removeSourceIfExists(map, PLACES_SOURCE_ID);

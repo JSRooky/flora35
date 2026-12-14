@@ -8,7 +8,8 @@ export function makePlacesFeatureCollection(date) {
     type: "FeatureCollection",
     features: regionalCenters.map((place, index) => ({
       type: "Feature",
-      id: `place-${index}`,
+      // Mapbox отдаёт в queryRenderedFeatures только числовой id.
+      id: index,
       properties: {
         afterNewYear: hasNewYearFrontPassedLongitude(date, place.coordinates[0]),
         regionalCenter: place.regionalCenter
