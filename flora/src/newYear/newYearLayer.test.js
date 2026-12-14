@@ -1,13 +1,14 @@
 import {
+  getEveningTwilightLongitude,
   getNewYearFrontLongitude,
   getNewYearPreviewDate,
   getNewYearPreviewEventYear,
   hasCelebratedNewYear,
-  hasNewYearFrontPassedLongitude,
   isNewYearLayerActive,
   NEW_YEAR_PREVIEW_DURATION_MS
 } from "./newYearTime";
-import { makePlacesFeatureCollection } from "./newYearPlaces";
+import placesData from "./newYearPlaces.json";
+import { makePlacesFeatureCollection, treeIconScaleForPlace } from "./newYearPlaces";
 import { getNightMapClipPath } from "./newYearMapSplit";
 
 describe("New Year map layer schedule", () => {
@@ -26,32 +27,31 @@ describe("New Year map layer schedule", () => {
     expect(hasCelebratedNewYear(new Date("2026-12-31T22:00:00Z"), "Europe/Kaliningrad")).toBe(true);
   });
 
-  test("moves the divider west as the Russian time zones reach midnight", () => {
-    expect(getNewYearFrontLongitude(new Date("2026-12-31T11:59:00Z"))).toBeNull();
-    expect(getNewYearFrontLongitude(new Date("2026-12-31T12:00:00Z"))).toBe(169);
-    expect(getNewYearFrontLongitude(new Date("2026-12-31T12:30:00Z"))).toBe(157);
-    expect(getNewYearFrontLongitude(new Date("2026-12-31T22:00:00Z"))).toBeNull();
+  test("moves the twilight line west and bends it by latitude", () => {
+    const atNoon = new Date("2026-12-31T08:00:00Z");
+    const anHourLater = new Date("2026-12-31T09:00:00Z");
+    const south = getEveningTwilightLongitude(atNoon, 50);
+    const north = getEveningTwilightLongitude(atNoon, 70);
+
+    expect(getEveningTwilightLongitude(atNoon, 60) - getEveningTwilightLongitude(anHourLater, 60)).toBeCloseTo(15, 0);
+    expect(Math.abs(south - north)).toBeGreaterThan(1);
+    expect(getNewYearFrontLongitude(new Date("2026-12-31T02:00:00Z"))).toBeNull();
   });
 
-  test("tree colors follow the divider longitude, not IANA zones", () => {
-    const justBeforePetropavlovsk = new Date("2026-12-31T12:25:00Z");
-    const justAfterPetropavlovsk = new Date("2026-12-31T12:26:00Z");
-
-    expect(
-      hasNewYearFrontPassedLongitude(new Date("2026-12-31T11:59:00Z"), 20)
-    ).toBe(false);
-    expect(hasNewYearFrontPassedLongitude(justBeforePetropavlovsk, 158.62751)).toBe(false);
-    expect(hasNewYearFrontPassedLongitude(justAfterPetropavlovsk, 158.62751)).toBe(true);
-    expect(hasNewYearFrontPassedLongitude(justBeforePetropavlovsk, 177.5103)).toBe(true);
-    expect(
-      hasNewYearFrontPassedLongitude(new Date("2026-12-31T22:00:00Z"), 20)
-    ).toBe(true);
-
-    const places = makePlacesFeatureCollection(justAfterPetropavlovsk);
-    const petropavlovsk = places.features.find(
-      (feature) => feature.geometry.coordinates[0] === 158.62751
+  test("lights a tree only at local midnight, not when twilight arrives", () => {
+    const kamchatkaMidnight = new Date("2026-12-31T12:00:00Z");
+    const justBefore = new Date("2026-12-31T11:59:00Z");
+    const places = makePlacesFeatureCollection(kamchatkaMidnight);
+    const before = makePlacesFeatureCollection(justBefore);
+    const petropavlovsk = (collection) =>
+      collection.features.find((feature) => feature.geometry.coordinates[0] === 158.62751);
+    const moscow = places.features.find(
+      (feature) => feature.geometry.coordinates[0] === 37.61781
     );
-    expect(petropavlovsk.properties.afterNewYear).toBe(true);
+
+    expect(petropavlovsk(before).properties.afterNewYear).toBe(false);
+    expect(petropavlovsk(places).properties.afterNewYear).toBe(true);
+    expect(moscow.properties.afterNewYear).toBe(false);
   });
 
   test("simulates the full New Year sweep in preview mode", () => {
@@ -61,18 +61,28 @@ describe("New Year map layer schedule", () => {
     const end = getNewYearPreviewDate(eventYear, NEW_YEAR_PREVIEW_DURATION_MS);
 
     expect(eventYear).toBe(2027);
-    expect(start.toISOString()).toBe("2026-12-31T11:59:00.000Z");
+    expect(start.toISOString()).toBe("2026-12-31T04:00:00.000Z");
     expect(isNewYearLayerActive(start)).toBe(true);
     expect(getNewYearFrontLongitude(middle)).not.toBeNull();
     expect(getNewYearFrontLongitude(end)).toBeNull();
     expect(hasCelebratedNewYear(end, "Europe/Kaliningrad")).toBe(true);
   });
 
-  test("places icons only at regional centers", () => {
+  test("places icons at regional centers and every other settlement", () => {
     const places = makePlacesFeatureCollection(new Date("2026-12-31T12:00:00Z"));
+    const centers = places.features.filter((feature) => feature.properties.regionalCenter);
+    const towns = places.features.filter((feature) => feature.properties.small);
 
-    expect(places.features).toHaveLength(89);
-    expect(places.features.every((feature) => feature.properties.regionalCenter)).toBe(true);
+    expect(centers).toHaveLength(89);
+    expect(towns).toHaveLength(placesData.places.filter((place) => !place.regionalCenter).length);
+    expect(places.features).toHaveLength(centers.length + towns.length);
+    expect(centers.every((feature) => feature.properties.small === false)).toBe(true);
+    expect(places.features.every((feature) => {
+      const scale = feature.properties.iconScale;
+      return scale >= 0.9 && scale <= 1.1;
+    })).toBe(true);
+    expect(treeIconScaleForPlace("Moscow")).toBe(treeIconScaleForPlace("Moscow"));
+    expect(treeIconScaleForPlace("Moscow")).not.toBe(treeIconScaleForPlace("Kazan"));
   });
 
   test("clips Night to the side east of the moving front", () => {

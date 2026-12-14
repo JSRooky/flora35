@@ -1,9 +1,9 @@
 const MOSCOW_TIME_ZONE = "Europe/Moscow";
 const HOUR_MS = 60 * 60 * 1000;
-const MINUTE_MS = 60 * 1000;
-const FRONT_START_OFFSET_HOURS = 12;
-const FRONT_END_OFFSET_HOURS = 2;
 export const NEW_YEAR_PREVIEW_DURATION_MS = 5 * 60 * 1000;
+/** Стандартный закат с рефракцией: солнце на −0,83°. */
+const SUNSET_ALTITUDE_DEG = -0.833;
+const TWILIGHT_REFERENCE_LATITUDE = 60;
 
 /** Широтный отрезок линии фронта (и выборка для clip-path). */
 export const NEW_YEAR_FRONT_SOUTH_LATITUDE = 40;
@@ -15,24 +15,101 @@ export const NEW_YEAR_FRONT_NORTH_LATITUDE = 83;
  */
 export const NEW_YEAR_FRONT_WEST_LONGITUDE = 20;
 
-// Приближённые меридианы между часовыми поясами России.
-// Цвет ёлок и night-split идут по долготе этой линии, а не по IANA-зоне города:
-// так иконка меняется синхронно с визуальным фронтом на карте.
-const FRONT_LONGITUDES_BY_UTC_OFFSET = [
-  { offset: 12, longitude: 169 },
-  { offset: 11, longitude: 145 },
-  { offset: 10, longitude: 132 },
-  { offset: 9, longitude: 121 },
-  { offset: 8, longitude: 110 },
-  { offset: 7, longitude: 95 },
-  { offset: 6, longitude: 75 },
-  { offset: 5, longitude: 60 },
-  { offset: 4, longitude: 48 },
-  { offset: 3, longitude: 28 },
-  { offset: 2, longitude: NEW_YEAR_FRONT_WEST_LONGITUDE }
-];
-
 const dateFormatters = new Map();
+
+function wrapLongitude(longitude) {
+  let value = longitude;
+  while (value > 180) {
+    value -= 360;
+  }
+  while (value < -180) {
+    value += 360;
+  }
+  return value;
+}
+
+function december31DayOfYear(eventYear) {
+  const date = new Date(Date.UTC(eventYear - 1, 11, 31));
+  const start = Date.UTC(eventYear - 1, 0, 1);
+  return Math.floor((date.getTime() - start) / (24 * HOUR_MS)) + 1;
+}
+
+/** Склонение Солнца 31 декабря, радианы. */
+function december31DeclinationRadians(eventYear) {
+  const day = december31DayOfYear(eventYear);
+  const gamma = (2 * Math.PI * (day - 1)) / 365;
+  const declination =
+    0.006918 -
+    0.399912 * Math.cos(gamma) +
+    0.070257 * Math.sin(gamma) -
+    0.006758 * Math.cos(2 * gamma) +
+    0.000907 * Math.sin(2 * gamma) -
+    0.002697 * Math.cos(3 * gamma) +
+    0.00148 * Math.sin(3 * gamma);
+  return declination;
+}
+
+function equationOfTimeDegrees(date) {
+  const start = Date.UTC(date.getUTCFullYear(), 0, 1);
+  const day = Math.floor((date.getTime() - start) / (24 * HOUR_MS)) + 1;
+  const beta = (2 * Math.PI * (day - 1)) / 365;
+  const minutes =
+    229.18 *
+    (0.000075 +
+      0.001868 * Math.cos(beta) -
+      0.032077 * Math.sin(beta) -
+      0.014615 * Math.cos(2 * beta) -
+      0.040849 * Math.sin(2 * beta));
+  return (minutes / 60) * 15;
+}
+
+function subsolarLongitude(date) {
+  const utcHours =
+    date.getUTCHours() +
+    date.getUTCMinutes() / 60 +
+    date.getUTCSeconds() / 3600 +
+    date.getUTCMilliseconds() / 3600000;
+  return wrapLongitude(15 * (12 - utcHours) - equationOfTimeDegrees(date));
+}
+
+/**
+ * Долгота вечернего терминатора (наступление сумерек) на широте latitude.
+ * Восточнее этой долготы 31 декабря уже темно.
+ */
+export function getEveningTwilightLongitude(date, latitude) {
+  const eventYear = getNewYearEventYear(date);
+  const declination = december31DeclinationRadians(eventYear);
+  const phi = (latitude * Math.PI) / 180;
+  const altitude = (SUNSET_ALTITUDE_DEG * Math.PI) / 180;
+  const cosHourAngle =
+    (Math.sin(altitude) - Math.sin(phi) * Math.sin(declination)) /
+    (Math.cos(phi) * Math.cos(declination));
+
+  if (cosHourAngle < -1) {
+    return NEW_YEAR_FRONT_WEST_LONGITUDE - 30;
+  }
+  if (cosHourAngle > 1) {
+    return 180;
+  }
+
+  const hourAngle = (Math.acos(cosHourAngle) * 180) / Math.PI;
+  return wrapLongitude(subsolarLongitude(date) + hourAngle);
+}
+
+export function getTwilightFrontSamples(date) {
+  const samples = [];
+  for (
+    let latitude = NEW_YEAR_FRONT_SOUTH_LATITUDE;
+    latitude <= NEW_YEAR_FRONT_NORTH_LATITUDE;
+    latitude += 2
+  ) {
+    samples.push({
+      latitude,
+      longitude: getEveningTwilightLongitude(date, latitude)
+    });
+  }
+  return samples;
+}
 
 function getZonedDateParts(date, timeZone) {
   let formatter = dateFormatters.get(timeZone);
@@ -69,7 +146,8 @@ export function getNewYearPreviewEventYear(date) {
 
 export function getNewYearPreviewDate(eventYear, elapsedMs) {
   const newYearUtc = Date.UTC(eventYear, 0, 1);
-  const start = newYearUtc - 12 * HOUR_MS - MINUTE_MS;
+  // От заката на востоке России до полуночи в Калининграде.
+  const start = newYearUtc - 20 * HOUR_MS;
   const end = newYearUtc - 2 * HOUR_MS;
   const progress = Math.min(Math.max(elapsedMs / NEW_YEAR_PREVIEW_DURATION_MS, 0), 1);
 
@@ -92,41 +170,16 @@ export function hasCelebratedNewYear(date, timeZone) {
   return getZonedDateParts(date, timeZone).year >= eventYear;
 }
 
-function getFrontLongitudeAtTimestamp(timestamp, newYearUtc) {
-  for (let index = 0; index < FRONT_LONGITUDES_BY_UTC_OFFSET.length - 1; index += 1) {
-    const east = FRONT_LONGITUDES_BY_UTC_OFFSET[index];
-    const west = FRONT_LONGITUDES_BY_UTC_OFFSET[index + 1];
-    const intervalStart = newYearUtc - east.offset * HOUR_MS;
-    const intervalEnd = newYearUtc - west.offset * HOUR_MS;
-
-    if (timestamp >= intervalStart && timestamp < intervalEnd) {
-      const progress = (timestamp - intervalStart) / (intervalEnd - intervalStart);
-      return east.longitude + (west.longitude - east.longitude) * progress;
-    }
-  }
-
-  return null;
-}
-
+/** Долгота терминатора на 60° с.ш., пока он идёт по России. Иначе null. */
 export function getNewYearFrontLongitude(date) {
-  const eventYear = getNewYearEventYear(date);
-  return getFrontLongitudeAtTimestamp(date.getTime(), Date.UTC(eventYear, 0, 1));
+  const longitude = getEveningTwilightLongitude(date, TWILIGHT_REFERENCE_LATITUDE);
+  if (longitude > 178 || longitude < NEW_YEAR_FRONT_WEST_LONGITUDE) {
+    return null;
+  }
+  return longitude;
 }
 
 export function hasNewYearFrontPassedLongitude(date, longitude) {
-  const eventYear = getNewYearEventYear(date);
-  const newYearUtc = Date.UTC(eventYear, 0, 1);
-  const timestamp = date.getTime();
-  const sweepStart = newYearUtc - FRONT_START_OFFSET_HOURS * HOUR_MS;
-  const sweepEnd = newYearUtc - FRONT_END_OFFSET_HOURS * HOUR_MS;
-
-  if (timestamp < sweepStart) {
-    return false;
-  }
-  if (timestamp >= sweepEnd) {
-    return true;
-  }
-
-  const frontLongitude = getFrontLongitudeAtTimestamp(timestamp, newYearUtc);
-  return frontLongitude !== null && longitude >= frontLongitude;
+  const front = getEveningTwilightLongitude(date, TWILIGHT_REFERENCE_LATITUDE);
+  return longitude >= front;
 }

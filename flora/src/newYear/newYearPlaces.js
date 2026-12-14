@@ -1,18 +1,33 @@
 import placesData from "./newYearPlaces.json";
-import { hasNewYearFrontPassedLongitude } from "./newYearTime";
+import { hasCelebratedNewYear, hasNewYearFrontPassedLongitude } from "./newYearTime";
 
-export function makePlacesFeatureCollection(date) {
-  const regionalCenters = placesData.places.filter((place) => place.regionalCenter);
+/** Стабильный множитель размера иконки города в диапазоне 0.9…1.1. */
+export function treeIconScaleForPlace(name) {
+  let hash = 2166136261;
+  const text = String(name ?? "");
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 0.9 + ((hash >>> 0) / 4294967295) * 0.2;
+}
+
+export function makePlacesFeatureCollection(date, { colorByFront = false } = {}) {
+  const shownPlaces = placesData.places;
 
   return {
     type: "FeatureCollection",
-    features: regionalCenters.map((place, index) => ({
+    features: shownPlaces.map((place, index) => ({
       type: "Feature",
       // Mapbox отдаёт в queryRenderedFeatures только числовой id.
       id: index,
       properties: {
-        afterNewYear: hasNewYearFrontPassedLongitude(date, place.coordinates[0]),
-        regionalCenter: place.regionalCenter
+        afterNewYear: colorByFront
+          ? hasNewYearFrontPassedLongitude(date, place.coordinates[0])
+          : hasCelebratedNewYear(date, place.timeZone),
+        regionalCenter: place.regionalCenter,
+        small: !place.regionalCenter,
+        iconScale: treeIconScaleForPlace(place.name)
       },
       geometry: {
         type: "Point",

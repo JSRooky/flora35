@@ -167,6 +167,10 @@
   transform: scale(2);
 }
 
+.new-year-tree-marker--small.new-year-tree-marker--grown .new-year-tree-marker__scaler {
+  transform: scale(1.55);
+}
+
 .new-year-tree-marker__image {
   display: block;
   width: 100%;
@@ -176,6 +180,20 @@
 
 .new-year-tree-marker--color .new-year-tree-marker__image {
   visibility: hidden;
+}
+
+.new-year-tree-marker--small .new-year-tree-marker__image {
+  --tree-bend: 0deg;
+  transform-origin: center bottom;
+  transform: rotate(var(--tree-bend));
+}
+
+.new-year-tree-marker--small.new-year-tree-marker--color .new-year-tree-marker__image {
+  visibility: visible;
+}
+
+.new-year-tree-marker--small.new-year-tree-marker--color .new-year-tree-marker__bend {
+  display: none;
 }
 
 .new-year-tree-marker__bend {
@@ -249,19 +267,45 @@
 }
 
 .new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__bend {
-  animation: new-year-tree-bend 2.1s ease-in-out infinite;
+  animation: new-year-tree-bend 2.1s linear infinite;
+}
+
+.new-year-tree-marker--small.new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__image {
+  animation: new-year-tree-bend 2.1s linear infinite;
+}
+
+.new-year-tree-marker--sway-left.new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__bend,
+.new-year-tree-marker--small.new-year-tree-marker--sway-left.new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__image {
+  animation-direction: reverse;
 }
 
 @keyframes new-year-tree-bend {
-  0%,
-  100% {
+  0% {
     --tree-bend: 0deg;
+  }
+  12.5% {
+    --tree-bend: 7.78deg;
   }
   25% {
     --tree-bend: 11deg;
   }
+  37.5% {
+    --tree-bend: 7.78deg;
+  }
+  50% {
+    --tree-bend: 0deg;
+  }
+  62.5% {
+    --tree-bend: -7.78deg;
+  }
   75% {
     --tree-bend: -11deg;
+  }
+  87.5% {
+    --tree-bend: -7.78deg;
+  }
+  100% {
+    --tree-bend: 0deg;
   }
 }
 
@@ -270,7 +314,8 @@
     transition: none;
   }
 
-  .new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__bend {
+  .new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__bend,
+  .new-year-tree-marker--small.new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__image {
     animation: none;
   }
 

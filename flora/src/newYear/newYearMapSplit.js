@@ -177,18 +177,29 @@ function toClipPath(polygon, width, height) {
   return `polygon(${points.join(", ")})`;
 }
 
-export function getNightMapClipPath(map, frontLongitude) {
+function frontSamples(front) {
+  if (typeof front === "number") {
+    return Array.from({ length: FRONT_SAMPLE_COUNT + 1 }, (_, index) => ({
+      longitude: front,
+      latitude:
+        NEW_YEAR_FRONT_SOUTH_LATITUDE +
+        ((NEW_YEAR_FRONT_NORTH_LATITUDE - NEW_YEAR_FRONT_SOUTH_LATITUDE) * index) /
+          FRONT_SAMPLE_COUNT
+    }));
+  }
+  return front;
+}
+
+function nightPolygon(map, front) {
+  const samples = frontSamples(front);
   const { width, height } = map.getContainer().getBoundingClientRect();
-  if (width <= 0 || height <= 0) {
-    return EMPTY_CLIP_PATH;
+  if (width <= 0 || height <= 0 || samples.length < 2) {
+    return { kind: "empty", width, height };
   }
 
-  const projectedFront = Array.from({ length: FRONT_SAMPLE_COUNT + 1 }, (_, index) => {
-    const latitude =
-      NEW_YEAR_FRONT_SOUTH_LATITUDE +
-      ((NEW_YEAR_FRONT_NORTH_LATITUDE - NEW_YEAR_FRONT_SOUTH_LATITUDE) * index) /
-        FRONT_SAMPLE_COUNT;
-    const point = map.project([frontLongitude, latitude]);
+  const frontLongitude = samples[Math.floor(samples.length / 2)].longitude;
+  const projectedFront = samples.map((sample) => {
+    const point = map.project([sample.longitude, sample.latitude]);
     return { x: point.x, y: point.y };
   });
   const visibleFront = [];
@@ -211,7 +222,11 @@ export function getNightMapClipPath(map, frontLongitude) {
   }
 
   if (visibleFront.length < 2) {
-    return map.getCenter().lng >= frontLongitude ? "inset(0)" : EMPTY_CLIP_PATH;
+    return {
+      kind: map.getCenter().lng >= frontLongitude ? "full" : "empty",
+      width,
+      height
+    };
   }
 
   if (isInsideViewport(projectedFront[0], width, height)) {
@@ -260,10 +275,10 @@ export function getNightMapClipPath(map, frontLongitude) {
   ];
 
   if (containsPoint(clockwisePolygon, reference)) {
-    return toClipPath(clockwisePolygon, width, height);
+    return { kind: "polygon", polygon: clockwisePolygon, width, height };
   }
   if (containsPoint(counterclockwisePolygon, reference)) {
-    return toClipPath(counterclockwisePolygon, width, height);
+    return { kind: "polygon", polygon: counterclockwisePolygon, width, height };
   }
 
   const center = map.project(map.getCenter());
@@ -276,5 +291,34 @@ export function getNightMapClipPath(map, frontLongitude) {
     : centerPolygon === clockwisePolygon
       ? counterclockwisePolygon
       : clockwisePolygon;
-  return toClipPath(nightPolygon, width, height);
+  return { kind: "polygon", polygon: nightPolygon, width, height };
+}
+
+export function getNightMapClipPath(map, front) {
+  const region = nightPolygon(map, front);
+  if (region.kind === "full") {
+    return "inset(0)";
+  }
+  if (region.kind === "empty") {
+    return EMPTY_CLIP_PATH;
+  }
+  return toClipPath(region.polygon, region.width, region.height);
+}
+
+/** Мягкая маска ночной карты: белое — ночь, край размыт. */
+export function getNightMapMaskImage(map, front) {
+  const region = nightPolygon(map, front);
+  if (region.kind === "full") {
+    return "full";
+  }
+  if (region.kind === "empty") {
+    return "empty";
+  }
+
+  const blur = Math.max(5, Math.round(Math.min(region.width, region.height) * 0.008));
+  const points = region.polygon
+    .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+    .join(" ");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${region.width}" height="${region.height}"><defs><filter id="feather" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="${blur}"/></filter></defs><polygon points="${points}" fill="white" filter="url(#feather)"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
