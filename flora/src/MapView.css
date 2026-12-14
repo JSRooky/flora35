@@ -80,6 +80,55 @@
   white-space: nowrap;
 }
 
+.new-year-legend {
+  width: max-content;
+  max-width: min(290px, calc(100vw - 32px));
+  padding: 9px 11px;
+  border-radius: 8px;
+  color: #f8fafc;
+  background: rgba(15, 23, 42, 0.9);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.new-year-legend__title {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+
+.new-year-legend__row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.new-year-legend__swatch {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 2px;
+}
+
+.new-year-legend__swatch--before {
+  background: #f8fafc;
+}
+
+.new-year-legend__swatch--after {
+  background: #101a2b;
+}
+
+.new-year-legend__schedule {
+  display: block;
+  margin-top: 5px;
+  color: #cbd5e1;
+}
+
 .point-hover-tooltip.mapboxgl-popup {
   max-width: 240px;
   z-index: 1001;

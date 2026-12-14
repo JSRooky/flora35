@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initMap } from "./components/initMap";
+import { addNewYearLayer } from "./newYear/newYearLayer";
 import {
   addArealLayer,
   clearArealLayer,
@@ -410,6 +411,7 @@ const UserSubmissionPanel = lazy(() => import("./components/UserSubmissionPanel"
 export default function MapView() {
   const ref = useRef(null);
   const map = useRef(null);
+  const newYearLayerCleanupRef = useRef(null);
   const dataSourceModeRef = useRef(DEFAULT_DATA_SOURCE_MODE);
 
   const [popupData, setPopupData] = useState(null);
@@ -6403,6 +6405,20 @@ export default function MapView() {
           }
         });
 
+        try {
+          const cleanupNewYearLayer = await addNewYearLayer(
+            mapInstance,
+            () => map.current === mapInstance
+          );
+          if (map.current !== mapInstance) {
+            cleanupNewYearLayer();
+            return;
+          }
+          newYearLayerCleanupRef.current = cleanupNewYearLayer;
+        } catch (error) {
+          console.error("Не удалось загрузить новогодний слой:", error);
+        }
+
         if (map.current !== mapInstance) {
           return;
         }
@@ -6415,6 +6431,8 @@ export default function MapView() {
       setMapReady(false);
       arealRefreshScheduledRef.current = false;
       clearBoundsLayerCache();
+      newYearLayerCleanupRef.current?.();
+      newYearLayerCleanupRef.current = null;
       if (map.current) {
         map.current.remove();
         map.current = null;
