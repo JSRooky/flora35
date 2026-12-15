@@ -121,6 +121,7 @@ function getZonedDateParts(date, timeZone) {
       day: "numeric",
       hour: "numeric",
       minute: "numeric",
+      second: "numeric",
       hourCycle: "h23"
     });
     dateFormatters.set(timeZone, formatter);
@@ -182,4 +183,93 @@ export function getNewYearFrontLongitude(date) {
 export function hasNewYearFrontPassedLongitude(date, longitude) {
   const front = getEveningTwilightLongitude(date, TWILIGHT_REFERENCE_LATITUDE);
   return longitude >= front;
+}
+
+function padTime(value) {
+  return String(value).padStart(2, "0");
+}
+
+function pluralRu(count, one, few, many) {
+  const abs = Math.abs(count) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) {
+    return many;
+  }
+  if (last === 1) {
+    return one;
+  }
+  if (last > 1 && last < 5) {
+    return few;
+  }
+  return many;
+}
+
+/** Сдвиг «местная стена как UTC» минус настоящий UTC, в миллисекундах. */
+function getTimeZoneOffsetMs(date, timeZone) {
+  const parts = getZonedDateParts(date, timeZone);
+  const wallAsUtc = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second || 0
+  );
+  return wallAsUtc - date.getTime();
+}
+
+function zonedWallTimeToUtcMs(year, month, day, hour, minute, second, timeZone) {
+  const wallAsUtc = Date.UTC(year, month - 1, day, hour, minute, second);
+  let utcMs = wallAsUtc;
+  for (let pass = 0; pass < 2; pass += 1) {
+    utcMs = wallAsUtc - getTimeZoneOffsetMs(new Date(utcMs), timeZone);
+  }
+  return utcMs;
+}
+
+function formatRemainingTime(hours, minutes) {
+  const parts = [];
+  if (hours > 0) {
+    parts.push(`${hours} ${pluralRu(hours, "час", "часа", "часов")}`);
+  }
+  if (minutes > 0 || hours === 0) {
+    parts.push(`${minutes} ${pluralRu(minutes, "минута", "минуты", "минут")}`);
+  }
+  return parts.join(" ");
+}
+
+/** Местное время города, часы и минуты. */
+export function formatPlaceLocalTime(date, timeZone) {
+  const parts = getZonedDateParts(date, timeZone);
+  const hour = parts.hour === 24 ? 0 : parts.hour;
+  return `${padTime(hour)}:${padTime(parts.minute)}`;
+}
+
+/**
+ * Местное время и состояние Нового года в часовом поясе города.
+ * `remaining` — «N часов M минут» или «меньше минуты», пока полночь не наступила.
+ */
+export function describePlaceNewYear(date, timeZone) {
+  const localTime = formatPlaceLocalTime(date, timeZone);
+  if (hasCelebratedNewYear(date, timeZone)) {
+    return { arrived: true, localTime, remaining: "" };
+  }
+
+  const eventYear = getNewYearEventYear(date);
+  const targetMs = zonedWallTimeToUtcMs(eventYear, 1, 1, 0, 0, 0, timeZone);
+  const remainingMs = targetMs - date.getTime();
+  if (remainingMs <= 0) {
+    return { arrived: true, localTime, remaining: "" };
+  }
+
+  const totalMinutes = Math.floor(remainingMs / 60000);
+  if (totalMinutes <= 0) {
+    return { arrived: false, localTime, remaining: "меньше минуты" };
+  }
+
+  return {
+    arrived: false,
+    localTime,
+    remaining: formatRemainingTime(Math.floor(totalMinutes / 60), totalMinutes % 60)
+  };
 }

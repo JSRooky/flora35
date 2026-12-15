@@ -1,4 +1,6 @@
 import {
+  describePlaceNewYear,
+  formatPlaceLocalTime,
   getEveningTwilightLongitude,
   getNewYearFrontLongitude,
   getNewYearPreviewDate,
@@ -8,6 +10,7 @@ import {
   NEW_YEAR_PREVIEW_DURATION_MS
 } from "./newYearTime";
 import placesData from "./newYearPlaces.json";
+import { russianPlaceName } from "./newYearPlaceNames";
 import { makePlacesFeatureCollection, treeIconScaleForPlace } from "./newYearPlaces";
 import { getNightMapClipPath } from "./newYearMapSplit";
 
@@ -102,5 +105,47 @@ describe("New Year map layer schedule", () => {
     expect(clipPath).toMatch(/^polygon\(/);
     expect(clipPath).toContain("100.000% 0.000%");
     expect(clipPath).toContain("100.000% 100.000%");
+  });
+
+  test("shows local time and a countdown until midnight in that city", () => {
+    const moscowEvening = new Date("2026-12-31T18:00:00Z");
+    const moscowCountdown = describePlaceNewYear(moscowEvening, "Europe/Moscow");
+
+    expect(formatPlaceLocalTime(moscowEvening, "Europe/Moscow")).toBe("21:00");
+    expect(moscowCountdown.arrived).toBe(false);
+    expect(moscowCountdown.remaining).toBe("3 часа");
+    expect(describePlaceNewYear(new Date("2026-12-31T19:00:00Z"), "Europe/Moscow").remaining).toBe("2 часа");
+    expect(describePlaceNewYear(new Date("2026-12-31T10:00:00Z"), "Europe/Moscow").remaining).toBe("11 часов");
+    expect(describePlaceNewYear(new Date("2026-12-31T19:59:00Z"), "Europe/Moscow").remaining).toBe(
+      "1 час 1 минута"
+    );
+    expect(describePlaceNewYear(new Date("2026-12-31T20:38:00Z"), "Europe/Moscow").remaining).toBe("22 минуты");
+    expect(describePlaceNewYear(new Date("2026-12-31T20:39:00Z"), "Europe/Moscow").remaining).toBe("21 минута");
+    expect(describePlaceNewYear(new Date("2026-12-31T20:55:00Z"), "Europe/Moscow").remaining).toBe("5 минут");
+    expect(describePlaceNewYear(new Date("2026-12-31T20:59:30Z"), "Europe/Moscow").remaining).toBe(
+      "меньше минуты"
+    );
+
+    const arrived = describePlaceNewYear(new Date("2026-12-31T21:00:00Z"), "Europe/Moscow");
+    expect(arrived.arrived).toBe(true);
+    expect(arrived.localTime).toBe("00:00");
+
+    const kamchatka = describePlaceNewYear(new Date("2026-12-31T11:00:00Z"), "Asia/Kamchatka");
+    expect(kamchatka.localTime).toBe("23:00");
+    expect(kamchatka.remaining).toBe("1 час");
+    expect(describePlaceNewYear(new Date("2026-12-31T12:00:00Z"), "Asia/Kamchatka").arrived).toBe(true);
+  });
+
+  test("shows every settlement name in Russian", () => {
+    const translated = placesData.places.map((place) => russianPlaceName(place.name));
+    const stillLatin = placesData.places
+      .filter((place) => !/[А-Яа-яЁё]/.test(russianPlaceName(place.name)))
+      .map((place) => place.name);
+
+    expect(stillLatin).toEqual([]);
+    expect(russianPlaceName("Moscow")).toBe("Москва");
+    expect(russianPlaceName("Saint Petersburg")).toBe("Санкт-Петербург");
+    expect(russianPlaceName("Геническ")).toBe("Геническ");
+    expect(translated.every((name) => /[А-Яа-яЁё]/.test(name))).toBe(true);
   });
 });

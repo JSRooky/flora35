@@ -161,6 +161,7 @@
   transform-origin: center bottom;
   transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.28, 1);
   pointer-events: auto;
+  cursor: pointer;
 }
 
 .new-year-tree-marker--grown .new-year-tree-marker__scaler {
@@ -321,6 +322,230 @@
 
   .new-year-tree-marker--color .new-year-tree-ornament {
     animation: none;
+  }
+}
+
+.new-year-tree-popup.mapboxgl-popup {
+  z-index: 6;
+  max-width: 280px;
+}
+
+.new-year-tree-popup .mapboxgl-popup-content {
+  padding: 10px 28px 12px 12px;
+  border-radius: 12px;
+  background: rgba(255, 252, 245, 0.97);
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.22);
+  font-family: Arial, sans-serif;
+  line-height: 1.35;
+}
+
+.new-year-tree-popup.mapboxgl-popup-anchor-bottom .mapboxgl-popup-tip {
+  border-top-color: rgba(255, 252, 245, 0.97);
+}
+
+.new-year-tree-popup .mapboxgl-popup-close-button {
+  font-size: 18px;
+  padding: 2px 8px;
+  color: #78716c;
+}
+
+.new-year-tree-balloon__city,
+.new-year-tree-balloon__label,
+.new-year-tree-balloon__time,
+.new-year-tree-balloon__status,
+.new-year-tree-balloon__countdown {
+  margin: 0;
+}
+
+.new-year-tree-balloon__city {
+  color: #1c1917;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.new-year-tree-balloon__label {
+  margin-top: 6px;
+  color: #78716c;
+  font-size: 11px;
+}
+
+.new-year-tree-balloon__time {
+  color: #1c1917;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.new-year-tree-balloon__status {
+  margin-top: 8px;
+  color: #44403c;
+  font-size: 13px;
+}
+
+.new-year-tree-balloon__countdown {
+  margin-top: 2px;
+  color: #1c1917;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.new-year-tree-balloon--arrived .new-year-tree-balloon__status {
+  color: #166534;
+  font-weight: 700;
+}
+
+.new-year-tree-balloon__more {
+  display: inline-block;
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3f6212;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.new-year-tree-balloon__more:hover,
+.new-year-tree-balloon__more:focus-visible {
+  color: #1a2e05;
+}
+
+.new-year-trees-panel {
+  position: fixed;
+  top: 68px;
+  right: 16px;
+  bottom: auto;
+  z-index: 1120;
+  display: flex;
+  flex-direction: column;
+  width: min(var(--flora-panel-width, 360px), calc(100vw - 32px));
+  height: auto;
+  max-height: calc(100vh - 84px);
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: var(--flora-panel-radius, 12px);
+  background: rgba(255, 255, 255, 0.85);
+  color: #333;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  transform: translateX(calc(100% + 28px));
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.28s ease, visibility 0.28s ease;
+}
+
+.new-year-trees-panel--open {
+  transform: translateX(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.new-year-trees-panel__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #57534e;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.new-year-trees-panel__close:hover,
+.new-year-trees-panel__close:focus-visible {
+  background: rgba(68, 64, 60, 0.08);
+  color: #1c1917;
+}
+
+.new-year-trees-panel__body {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px 16px 18px;
+}
+
+.new-year-trees-panel__kicker {
+  margin: 0 28px 8px 0;
+  color: #78716c;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.new-year-trees-panel__title {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.new-year-trees-panel__latin {
+  margin: 4px 0 0;
+  color: #3f6212;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 18px;
+}
+
+.new-year-trees-panel__photo {
+  display: grid;
+  place-items: center;
+  min-height: 140px;
+  margin: 14px 0;
+  overflow: hidden;
+  border: 1px dashed rgba(120, 113, 108, 0.55);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.new-year-trees-panel__photo--filled {
+  display: block;
+  border-style: solid;
+  border-color: rgba(68, 64, 60, 0.16);
+  background: #1c1917;
+}
+
+.new-year-trees-panel__photo-image {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+}
+
+.new-year-trees-panel__photo-image[hidden],
+.new-year-trees-panel__photo-placeholder[hidden] {
+  display: none;
+}
+
+.new-year-trees-panel__photo-placeholder {
+  color: #78716c;
+  font-size: 13px;
+}
+
+.new-year-trees-panel__text {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.new-year-trees-panel__text:last-child {
+  margin-bottom: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-year-trees-panel {
+    transition: none;
   }
 }
 
