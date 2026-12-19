@@ -209,6 +209,7 @@ export function createSpeciesPanel() {
     }
   };
 
+  // При каждом открытии панели показывается случайная ёлка.
   const showRandomSection = () => {
     const request = showRequest + 1;
     showRequest = request;

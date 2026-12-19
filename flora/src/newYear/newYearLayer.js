@@ -22,6 +22,8 @@ const FRONT_LAYER_ID = "new-year-front-line";
 const TREE_LAYER_ID = "new-year-trees";
 const SMALL_TREE_LAYER_ID = "new-year-trees-small";
 const SMALL_TREE_MIN_ZOOM = 5;
+// Кадр младшей ёлки обрезан с 512 до 370, поэтому масштаб ещё уменьшен:
+// иначе рисунок заполняет иконку плотнее, чем у главной, и ёлки кажутся одного размера.
 const TREE_COLOR_IMAGE_ID = "new-year-tree-color";
 const TREE_GRAY_IMAGE_ID = "new-year-tree-gray";
 const SMALL_TREE_COLOR_IMAGE_ID = "small-ny-tree-color";
@@ -43,6 +45,7 @@ const MERCATOR_PROJECTION = "mercator";
 // а WebGL перерисовывается, когда запас по краям кончился или меняется зум.
 const NIGHT_MAP_OVERSCAN_PX = 180;
 
+// Жёлтая линия фронта скрыта: границу дня и ночи задаёт clip ночной карты.
 function makeFrontFeatureCollection(date) {
   const longitude = getNewYearFrontLongitude(date);
   if (longitude == null) {
@@ -163,6 +166,7 @@ function loadTreeImage(map, imageId, url) {
   });
 }
 
+// Главные ёлки видны всегда, младшие — с зума SMALL_TREE_MIN_ZOOM и на 30% меньше.
 function treeLayerDefinition(small = false) {
   return {
     id: small ? SMALL_TREE_LAYER_ID : TREE_LAYER_ID,
@@ -220,6 +224,7 @@ function ensureTreeIcons(map) {
   });
 }
 
+// Большая ёлка качается полосками: каждая полоска поворачивается чуть сильнее нижней.
 function createTreeBend(url, sizePx = TREE_ICON_SIZE_PX) {
   const bend = document.createElement("div");
   bend.className = "new-year-tree-marker__bend";
@@ -281,6 +286,7 @@ function readSvgViewBox(svg) {
   };
 }
 
+// Цветная большая ёлка режется из SVG, чтобы шарики могли менять цвет.
 function createColorTreeBend(template, sizePx = TREE_ICON_SIZE_PX) {
   const bend = document.createElement("div");
   bend.className = "new-year-tree-marker__bend";
@@ -340,6 +346,7 @@ function createTreeHoverMarker(afterNewYear, iconScale = 1, small = false) {
   image.draggable = false;
   image.src = url;
 
+  // Младшая ёлка качается целиком: нарезка на полоски срезала звезду и сжимала силуэт.
   const bend =
     !small && afterNewYear && colorTreeTemplate
       ? createColorTreeBend(colorTreeTemplate, sizePx)
@@ -359,6 +366,7 @@ function setTreeHoverVariant(hoverMarker, afterNewYear) {
     : colorTreeTemplates.large;
   hoverMarker.image.src = url;
   if (hoverMarker.small) {
+    // Младшую ёлку не режем на SVG-полоски, картинку достаточно заменить.
     hoverMarker.color = afterNewYear;
     return;
   }
@@ -670,6 +678,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     collection.features.map((feature) => (feature.properties.afterNewYear ? "1" : "0")).join("");
 
   const publishPlaces = () => {
+    // Источник перезаписываем только когда у ёлок сменился цвет, а не на каждом тике.
     const signature = placesColorSignature(allPlaces);
     if (signature === placesSignature) {
       return;
@@ -700,6 +709,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     };
   };
 
+  // Попадание считаем по экранному прямоугольнику иконки. Младшая ёлка перекрывает главную.
   const treeFeatureAtPoint = (point) => {
     const showSmall = map.getZoom() >= SMALL_TREE_MIN_ZOOM;
     const hit = (feature) => {
@@ -839,6 +849,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     if (!marker || marker.phase === "shrinking") {
       return;
     }
+    // Ёлка с открытым баллоном остаётся увеличенной, пока баллон не закрыли.
     if (!force && marker.featureId === pinnedTreeId) {
       return;
     }
@@ -1169,6 +1180,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     }
   };
   const handleMapCameraChange = (forceSnap = false) => {
+    // Младшие ёлки снимаем, если зум мал или пункт ушёл из кадра.
     if (map.getZoom() < SMALL_TREE_MIN_ZOOM) {
       hoverMarkers.forEach((marker) => {
         if (marker.small && marker.featureId !== undefined) {
@@ -1248,6 +1260,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       wasVisible = visible;
     }
 
+    // В превью ёлки красятся по прохождению границы, иначе по местной полуночи.
     allPlaces = makePlacesFeatureCollection(currentDate, { colorByFront: previewMode });
     treeLayerVisible = visible;
     publishPlaces();
@@ -1309,6 +1322,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     const date = getCurrentDate();
     const minute = Math.floor(date.getTime() / 60_000);
     const second = Math.floor(date.getTime() / 1_000);
+    // Пока граница сумерек едет, слой обновляется каждую секунду, иначе раз в минуту.
     const frontIsMoving = getNewYearFrontLongitude(date) !== null;
     if (
       minute !== lastUpdateMinute ||

@@ -294,6 +294,7 @@ function nightPolygon(map, front) {
   return { kind: "polygon", polygon: nightPolygon, width, height };
 }
 
+/** Clip-path ночной карты: ночь лежит восточнее фронта. */
 export function getNightMapClipPath(map, front) {
   const region = nightPolygon(map, front);
   if (region.kind === "full") {

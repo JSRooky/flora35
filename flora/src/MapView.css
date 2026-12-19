@@ -183,6 +183,7 @@
   visibility: hidden;
 }
 
+/* Младшая ёлка качается целиком, без нарезки на полоски. */
 .new-year-tree-marker--small .new-year-tree-marker__image {
   --tree-bend: 0deg;
   transform-origin: center bottom;

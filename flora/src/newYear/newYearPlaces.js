@@ -22,6 +22,8 @@ export function makePlacesFeatureCollection(date, { colorByFront = false } = {})
       // Mapbox отдаёт в queryRenderedFeatures только числовой id.
       id: index,
       properties: {
+        // В тестовом режиме ёлка зажигается, как только граница проходит её долготу.
+        // В обычном — только в местную полночь.
         afterNewYear: colorByFront
           ? hasNewYearFrontPassedLongitude(date, place.coordinates[0])
           : hasCelebratedNewYear(date, place.timeZone),

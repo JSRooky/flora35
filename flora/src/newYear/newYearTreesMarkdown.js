@@ -56,6 +56,7 @@ export function parseNewYearTreesMarkdown(markdown) {
     .filter((section) => section.title);
 }
 
+/** Случайный раздел. `random` можно подменить в тесте. */
 export function pickRandomTreeSection(sections, random = Math.random) {
   if (!sections?.length) {
     return null;
@@ -64,6 +65,7 @@ export function pickRandomTreeSection(sections, random = Math.random) {
   return sections[index];
 }
 
+/** Относительный путь из markdown дополняется PUBLIC_URL, абсолютный остаётся как есть. */
 export function resolveTreeImageUrl(imagePath, publicUrl = "") {
   if (!imagePath) {
     return "";
