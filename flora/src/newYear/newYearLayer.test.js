@@ -7,6 +7,7 @@ import {
   getNewYearPreviewEventYear,
   hasCelebratedNewYear,
   isNewYearLayerActive,
+  isNewYearPlaceOnNightSide,
   NEW_YEAR_PREVIEW_DURATION_MS
 } from "./newYearTime";
 import placesData from "./newYearPlaces.json";
@@ -43,6 +44,18 @@ describe("New Year map layer schedule", () => {
     expect(getEveningTwilightLongitude(atNoon, 60) - getEveningTwilightLongitude(anHourLater, 60)).toBeCloseTo(15, 0);
     expect(Math.abs(south - north)).toBeGreaterThan(1);
     expect(getNewYearFrontLongitude(new Date("2026-12-31T02:00:00Z"))).toBeNull();
+  });
+
+  test("marks a city night-side after the twilight line passes its longitude", () => {
+    const overRussia = new Date("2026-12-31T10:00:00Z");
+    const afterRussia = new Date("2026-12-31T22:30:00Z");
+    const front = getNewYearFrontLongitude(overRussia);
+
+    expect(front).not.toBeNull();
+    expect(isNewYearPlaceOnNightSide(overRussia, front + 2)).toBe(true);
+    expect(isNewYearPlaceOnNightSide(overRussia, front - 2)).toBe(false);
+    expect(getNewYearFrontLongitude(afterRussia)).toBeNull();
+    expect(isNewYearPlaceOnNightSide(afterRussia, 20.5)).toBe(true);
   });
 
   test("lights a tree only at local midnight, not when twilight arrives", () => {

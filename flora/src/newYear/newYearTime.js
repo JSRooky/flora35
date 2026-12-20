@@ -185,6 +185,14 @@ export function hasNewYearFrontPassedLongitude(date, longitude) {
   return longitude >= front;
 }
 
+/** Точка на ночной стороне карты: восточнее линии сумерек или уже после прохода по России. */
+export function isNewYearPlaceOnNightSide(date, longitude) {
+  if (getNewYearFrontLongitude(date) != null) {
+    return hasNewYearFrontPassedLongitude(date, longitude);
+  }
+  return hasNewYearFrontPassedLongitude(date, NEW_YEAR_FRONT_WEST_LONGITUDE);
+}
+
 function padTime(value) {
   return String(value).padStart(2, "0");
 }

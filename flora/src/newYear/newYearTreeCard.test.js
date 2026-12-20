@@ -75,16 +75,37 @@ describe("New Year tree balloon", () => {
 
     balloon.update(new Date("2026-12-31T06:10:00Z"), "Asia/Krasnoyarsk");
     expect(balloon.element.querySelector(".new-year-tree-balloon__city").textContent).toBe("Абакан");
+    expect(balloon.element.querySelector(".new-year-tree-balloon__sprig")).toBeNull();
     expect(balloon.element.querySelector(".new-year-tree-balloon__time").textContent).toBe("13:10");
     expect(balloon.element.querySelector(".new-year-tree-balloon__status").textContent).toBe(
-      "До Нового года осталось"
+      "До Нового года\nосталось"
     );
     expect(balloon.element.querySelector(".new-year-tree-balloon__countdown").hidden).toBe(false);
+    expect(balloon.element.querySelector(".new-year-tree-balloon__countdown").textContent).toBe(
+      "10 часов 50 минут"
+    );
+    const momentKids = [...balloon.element.querySelector(".new-year-tree-balloon__moment").children];
+    expect(momentKids.map((node) => node.className)).toEqual([
+      "new-year-tree-balloon__status",
+      "new-year-tree-balloon__time",
+      "new-year-tree-balloon__countdown"
+    ]);
     expect(balloon.element.classList.contains("new-year-tree-balloon--arrived")).toBe(false);
+    expect(balloon.element.classList.contains("new-year-tree-balloon--day")).toBe(true);
+
+    balloon.update(new Date("2026-12-31T06:10:00Z"), "Asia/Krasnoyarsk", true);
+    expect(balloon.element.classList.contains("new-year-tree-balloon--night")).toBe(true);
+    expect(balloon.element.classList.contains("new-year-tree-balloon--day")).toBe(false);
+    expect(balloon.element.querySelector(".new-year-tree-balloon__branch")).toBeNull();
+    expect(balloon.element.querySelector(".new-year-tree-balloon__lantern")).toBeNull();
+    expect(balloon.element.querySelector(".new-year-tree-balloon__scene")).toBeNull();
+    expect(balloon.element.querySelector(".new-year-tree-balloon__status").textContent).toBe(
+      "До Нового года\nосталось"
+    );
 
     balloon.update(new Date("2026-12-31T17:05:00Z"), "Asia/Krasnoyarsk");
     expect(balloon.element.querySelector(".new-year-tree-balloon__status").textContent).toBe(
-      "Новый год наступил"
+      "Новый год\nнаступил!"
     );
     expect(balloon.element.querySelector(".new-year-tree-balloon__countdown").hidden).toBe(true);
     expect(balloon.element.classList.contains("new-year-tree-balloon--arrived")).toBe(true);

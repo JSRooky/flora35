@@ -58,36 +58,59 @@ function loadTreeSections() {
   return treeSectionsPromise;
 }
 
-const TREE_SPRIG_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" focusable="false" aria-hidden="true">
-  <path d="M12 21V8" fill="none" stroke="#1f4d32" stroke-width="1.6" stroke-linecap="round"/>
-  <path d="M12 8c-2.4-1.2-4.2-3.4-4.6-6.1 2.8.4 4.8 2.2 5.6 4.6" fill="#2f6b45"/>
-  <path d="M12 8c2.4-1.2 4.2-3.4 4.6-6.1-2.8.4-4.8 2.2-5.6 4.6" fill="#3f7d4e"/>
-  <path d="M12 13.2c-2.8-.8-5-2.8-5.8-5.6 3 .2 5.4 1.8 6.4 4.2" fill="#245c38"/>
-  <path d="M12 13.2c2.8-.8 5-2.8 5.8-5.6-3 .2-5.4 1.8-6.4 4.2" fill="#347348"/>
-  <circle cx="16.6" cy="16.4" r="1.5" fill="#b45309"/>
-</svg>`;
+function popupAssetUrl(fileName) {
+  return `${process.env.PUBLIC_URL || ""}/images/new_year_popup/${fileName}`;
+}
+
+function ensurePopupCssVars() {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const root = document.documentElement;
+  const files = {
+    "--ny-popup-light-card": "light-background.png",
+    "--ny-popup-night-card": "dark-background.png",
+    "--ny-popup-close": "light-close.png",
+    "--ny-popup-button": "light-button-alt.png"
+  };
+  Object.entries(files).forEach(([name, fileName]) => {
+    root.style.setProperty(name, `url("${popupAssetUrl(fileName)}")`);
+  });
+  root.dataset.floraNewYearPopupAssets = "on";
+}
+
+if (typeof document !== "undefined") {
+  ensurePopupCssVars();
+}
+
+function createDecorImage(className, fileName) {
+  const image = document.createElement("img");
+  image.className = className;
+  image.alt = "";
+  image.draggable = false;
+  image.src = popupAssetUrl(fileName);
+  return image;
+}
 
 export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
+  ensurePopupCssVars();
+
   const root = document.createElement("div");
-  root.className = "new-year-tree-balloon";
+  root.className = "new-year-tree-balloon new-year-tree-balloon--day";
 
   const head = document.createElement("div");
   head.className = "new-year-tree-balloon__head";
-
-  const sprig = document.createElement("span");
-  sprig.className = "new-year-tree-balloon__sprig";
-  sprig.setAttribute("aria-hidden", "true");
-  sprig.innerHTML = TREE_SPRIG_SVG;
 
   const city = document.createElement("p");
   city.className = "new-year-tree-balloon__city";
   city.textContent = placeName;
 
-  head.append(sprig, city);
+  head.append(city);
 
-  const timeLabel = document.createElement("p");
-  timeLabel.className = "new-year-tree-balloon__label";
-  timeLabel.textContent = "Местное время";
+  const divider = createDecorImage(
+    "new-year-tree-balloon__divider",
+    "light-divider.png"
+  );
 
   const time = document.createElement("p");
   time.className = "new-year-tree-balloon__time";
@@ -101,35 +124,91 @@ export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
   const countdown = document.createElement("p");
   countdown.className = "new-year-tree-balloon__countdown";
 
-  moment.append(status, countdown);
+  moment.append(status, time, countdown);
+
+  const statusIcon = createDecorImage(
+    "new-year-tree-balloon__status-icon",
+    "light-calendar.png"
+  );
+  status.append(statusIcon, document.createElement("span"));
 
   const more = document.createElement("button");
   more.type = "button";
   more.className = "new-year-tree-balloon__more";
-  more.textContent = "Ёлки бывают разные";
+  const moreIcon = createDecorImage(
+    "new-year-tree-balloon__more-icon",
+    "light-cone.png"
+  );
+  const moreText = document.createElement("span");
+  moreText.textContent = "Ёлки бывают разные";
+  const moreArrow = document.createElement("span");
+  moreArrow.className = "new-year-tree-balloon__more-arrow";
+  moreArrow.setAttribute("aria-hidden", "true");
+  moreArrow.textContent = "→";
+  more.append(moreIcon, moreText, moreArrow);
   more.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
     onOpenSpecies();
   });
 
-  root.append(head, timeLabel, time, moment, more);
+  root.append(head, divider, moment, more);
+
+  let themeReady = false;
+  const applyTheme = (night) => {
+    root.classList.toggle("new-year-tree-balloon--night", night);
+    root.classList.toggle("new-year-tree-balloon--day", !night);
+    divider.src = popupAssetUrl("light-divider.png");
+    statusIcon.src = popupAssetUrl("light-calendar.png");
+    moreIcon.src = popupAssetUrl("light-cone.png");
+  };
+
+  const enableThemeTransition = () => {
+    if (themeReady) {
+      return;
+    }
+    themeReady = true;
+    const arm = () => {
+      root.classList.add("new-year-tree-balloon--theme-ready");
+      const popup = root.closest(".new-year-tree-popup");
+      if (popup) {
+        popup.classList.add("new-year-tree-popup--theme-ready");
+        return;
+      }
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(arm);
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => requestAnimationFrame(arm));
+      return;
+    }
+    arm();
+  };
+
+  const statusText = status.querySelector("span");
+
+  applyTheme(false);
 
   return {
     element: root,
-    update(date, timeZone) {
+    update(date, timeZone, night = false) {
       const description = describePlaceNewYear(date, timeZone);
+      applyTheme(Boolean(night));
+      enableThemeTransition();
       time.textContent = description.localTime;
       root.classList.toggle("new-year-tree-balloon--arrived", description.arrived);
+      statusIcon.hidden = true;
       if (description.arrived) {
-        status.textContent = "Новый год наступил";
+        statusText.textContent = "Новый год\nнаступил!";
         countdown.hidden = true;
         countdown.textContent = "";
-        return;
+        return true;
       }
-      status.textContent = "До Нового года осталось";
+      statusText.textContent = "До Нового года\nосталось";
       countdown.hidden = false;
-      countdown.textContent = description.remaining;
+      countdown.textContent = description.remaining || "";
+      return false;
     }
   };
 }
