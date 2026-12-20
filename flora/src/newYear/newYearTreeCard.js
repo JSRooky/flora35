@@ -1,8 +1,9 @@
 import { describePlaceNewYear } from "./newYearTime";
 import {
   parseNewYearTreesMarkdown,
-  pickRandomTreeSection,
-  resolveTreeImageUrl
+  pickUnseenTreeSection,
+  resolveTreeImageUrl,
+  treeSectionKey
 } from "./newYearTreesMarkdown";
 
 const TREES_MARKDOWN = "docs/new-year-trees.md";
@@ -57,13 +58,32 @@ function loadTreeSections() {
   return treeSectionsPromise;
 }
 
+const TREE_SPRIG_SVG = `<svg viewBox="0 0 24 24" width="18" height="18" focusable="false" aria-hidden="true">
+  <path d="M12 21V8" fill="none" stroke="#1f4d32" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M12 8c-2.4-1.2-4.2-3.4-4.6-6.1 2.8.4 4.8 2.2 5.6 4.6" fill="#2f6b45"/>
+  <path d="M12 8c2.4-1.2 4.2-3.4 4.6-6.1-2.8.4-4.8 2.2-5.6 4.6" fill="#3f7d4e"/>
+  <path d="M12 13.2c-2.8-.8-5-2.8-5.8-5.6 3 .2 5.4 1.8 6.4 4.2" fill="#245c38"/>
+  <path d="M12 13.2c2.8-.8 5-2.8 5.8-5.6-3 .2-5.4 1.8-6.4 4.2" fill="#347348"/>
+  <circle cx="16.6" cy="16.4" r="1.5" fill="#b45309"/>
+</svg>`;
+
 export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
   const root = document.createElement("div");
   root.className = "new-year-tree-balloon";
 
+  const head = document.createElement("div");
+  head.className = "new-year-tree-balloon__head";
+
+  const sprig = document.createElement("span");
+  sprig.className = "new-year-tree-balloon__sprig";
+  sprig.setAttribute("aria-hidden", "true");
+  sprig.innerHTML = TREE_SPRIG_SVG;
+
   const city = document.createElement("p");
   city.className = "new-year-tree-balloon__city";
   city.textContent = placeName;
+
+  head.append(sprig, city);
 
   const timeLabel = document.createElement("p");
   timeLabel.className = "new-year-tree-balloon__label";
@@ -72,11 +92,16 @@ export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
   const time = document.createElement("p");
   time.className = "new-year-tree-balloon__time";
 
+  const moment = document.createElement("div");
+  moment.className = "new-year-tree-balloon__moment";
+
   const status = document.createElement("p");
   status.className = "new-year-tree-balloon__status";
 
   const countdown = document.createElement("p");
   countdown.className = "new-year-tree-balloon__countdown";
+
+  moment.append(status, countdown);
 
   const more = document.createElement("button");
   more.type = "button";
@@ -88,7 +113,7 @@ export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
     onOpenSpecies();
   });
 
-  root.append(city, timeLabel, time, status, countdown, more);
+  root.append(head, timeLabel, time, moment, more);
 
   return {
     element: root,
@@ -97,7 +122,7 @@ export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
       time.textContent = description.localTime;
       root.classList.toggle("new-year-tree-balloon--arrived", description.arrived);
       if (description.arrived) {
-        status.textContent = "Новый год наступил!";
+        status.textContent = "Новый год наступил";
         countdown.hidden = true;
         countdown.textContent = "";
         return;
@@ -169,6 +194,11 @@ export function createSpeciesPanel() {
   const textHost = document.createElement("div");
   textHost.className = "new-year-trees-panel__text-host";
 
+  const moreButton = document.createElement("button");
+  moreButton.type = "button";
+  moreButton.className = "new-year-trees-panel__more";
+  moreButton.textContent = "... и другие ёлки";
+
   body.append(kicker, title, latin, figure, textHost);
 
   const showSection = (section) => {
@@ -195,10 +225,13 @@ export function createSpeciesPanel() {
     image.removeAttribute("src");
   };
 
-  panel.append(closeButton, body);
+  panel.append(closeButton, body, moreButton);
 
   let open = false;
   let showRequest = 0;
+  const shownKeys = new Set();
+  let currentKey = "";
+
   const setOpen = (next) => {
     open = next;
     panel.classList.toggle("new-year-trees-panel--open", open);
@@ -206,39 +239,76 @@ export function createSpeciesPanel() {
     panel.inert = !open;
     if (open) {
       closeButton.focus();
+      return;
     }
+    shownKeys.clear();
+    currentKey = "";
   };
 
-  // При каждом открытии панели показывается случайная ёлка.
-  const showRandomSection = () => {
+  const showNextSection = () => {
     const request = showRequest + 1;
     showRequest = request;
+    moreButton.disabled = true;
     loadTreeSections()
       .then((sections) => {
         if (request !== showRequest) {
           return;
         }
-        showSection(pickRandomTreeSection(sections));
+        const unseenLeft = sections.some((section) => !shownKeys.has(treeSectionKey(section)));
+        if (!unseenLeft) {
+          shownKeys.clear();
+          if (currentKey) {
+            shownKeys.add(currentKey);
+          }
+        }
+        const section = pickUnseenTreeSection(sections, shownKeys, Math.random, currentKey);
+        if (section) {
+          currentKey = treeSectionKey(section);
+          shownKeys.add(currentKey);
+        }
+        showSection(section);
+        body.scrollTop = 0;
+        moreButton.disabled = sections.length < 2;
       })
       .catch(() => {
         if (request !== showRequest) {
           return;
         }
         showSection(null);
+        moreButton.disabled = true;
       });
   };
 
+  const onDocumentPointerDown = (event) => {
+    if (!open || panel.contains(event.target)) {
+      return;
+    }
+    setOpen(false);
+  };
+
   closeButton.addEventListener("click", () => setOpen(false));
+  moreButton.addEventListener("click", (event) => {
+    event.preventDefault();
+    showNextSection();
+  });
+  document.addEventListener("pointerdown", onDocumentPointerDown);
 
   return {
     element: panel,
     isOpen: () => open,
     open: () => {
+      if (!open) {
+        shownKeys.clear();
+        currentKey = "";
+        setOpen(true);
+        showNextSection();
+        return;
+      }
       setOpen(true);
-      showRandomSection();
     },
     close: () => setOpen(false),
     destroy() {
+      document.removeEventListener("pointerdown", onDocumentPointerDown);
       panel.remove();
     }
   };

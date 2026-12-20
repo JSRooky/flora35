@@ -65,6 +65,26 @@ export function pickRandomTreeSection(sections, random = Math.random) {
   return sections[index];
 }
 
+export function treeSectionKey(section) {
+  return section?.latin || section?.title || "";
+}
+
+/** Случайный ещё не показанный раздел. Если все уже были, начинается новый круг без текущего. */
+export function pickUnseenTreeSection(sections, seenKeys, random = Math.random, currentKey = "") {
+  if (!sections?.length) {
+    return null;
+  }
+  const seen = seenKeys instanceof Set ? seenKeys : new Set(seenKeys || []);
+  const unseen = sections.filter((section) => !seen.has(treeSectionKey(section)));
+  if (unseen.length) {
+    return pickRandomTreeSection(unseen, random);
+  }
+  const recycled = currentKey
+    ? sections.filter((section) => treeSectionKey(section) !== currentKey)
+    : sections;
+  return pickRandomTreeSection(recycled.length ? recycled : sections, random);
+}
+
 /** Относительный путь из markdown дополняется PUBLIC_URL, абсолютный остаётся как есть. */
 export function resolveTreeImageUrl(imagePath, publicUrl = "") {
   if (!imagePath) {

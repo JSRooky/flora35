@@ -3,7 +3,9 @@ import path from "path";
 import {
   parseNewYearTreesMarkdown,
   pickRandomTreeSection,
-  resolveTreeImageUrl
+  pickUnseenTreeSection,
+  resolveTreeImageUrl,
+  treeSectionKey
 } from "./newYearTreesMarkdown";
 
 const SAMPLE = `<!-- комментарий -->
@@ -11,7 +13,7 @@ const SAMPLE = `<!-- комментарий -->
 
 *Pinus sylvestris*
 
-![Сосна обыкновенная](images/pinus-sylvestris.jpg)
+![Сосна обыкновенная](images/new_year_trees/pinus-sylvestris.jpg)
 
 Первый абзац
 продолжается.
@@ -35,7 +37,7 @@ describe("New Year trees markdown", () => {
     expect(sections[0]).toMatchObject({
       title: "Сосна обыкновенная",
       latin: "Pinus sylvestris",
-      image: "images/pinus-sylvestris.jpg",
+      image: "images/new_year_trees/pinus-sylvestris.jpg",
       imageAlt: "Сосна обыкновенная"
     });
     expect(sections[0].paragraphs).toEqual(["Первый абзац продолжается.", "Второй абзац."]);
@@ -53,11 +55,23 @@ describe("New Year trees markdown", () => {
 
     expect(pickRandomTreeSection(sections, () => 0).title).toBe("Сосна обыкновенная");
     expect(pickRandomTreeSection(sections, () => 0.99).title).toBe("Ель обыкновенная");
-    expect(resolveTreeImageUrl("images/pinus-sylvestris.jpg", "/flora35")).toBe(
-      "/flora35/images/pinus-sylvestris.jpg"
+    expect(treeSectionKey(sections[0])).toBe("Pinus sylvestris");
+    expect(pickUnseenTreeSection(sections, new Set(["Pinus sylvestris"]), () => 0).title).toBe(
+      "Ель обыкновенная"
     );
-    expect(resolveTreeImageUrl("/images/pinus-sylvestris.jpg", "/flora35")).toBe(
-      "/images/pinus-sylvestris.jpg"
+    expect(
+      pickUnseenTreeSection(
+        sections,
+        new Set(["Pinus sylvestris", "Picea abies"]),
+        () => 0,
+        "Picea abies"
+      ).title
+    ).toBe("Сосна обыкновенная");
+    expect(resolveTreeImageUrl("images/new_year_trees/pinus-sylvestris.jpg", "/flora35")).toBe(
+      "/flora35/images/new_year_trees/pinus-sylvestris.jpg"
+    );
+    expect(resolveTreeImageUrl("/images/new_year_trees/pinus-sylvestris.jpg", "/flora35")).toBe(
+      "/images/new_year_trees/pinus-sylvestris.jpg"
     );
   });
 
@@ -76,6 +90,7 @@ describe("New Year trees markdown", () => {
     expect(sections.every((section) => section.latin && section.image && section.paragraphs.length >= 2)).toBe(
       true
     );
+    expect(sections.every((section) => section.image.startsWith("images/new_year_trees/"))).toBe(true);
     expect(sections.some((section) => section.paragraphs.some((paragraph) => paragraph.startsWith("#")))).toBe(
       false
     );
@@ -88,4 +103,36 @@ describe("New Year trees markdown", () => {
       true
     );
   });
+
+  test("publishes forty-six cards", () => {
+    expect(publishedSections()).toHaveLength(46);
+  });
+});
+
+const PUBLISHED_SECTIONS = parseNewYearTreesMarkdown(
+  fs.readFileSync(path.join(__dirname, "../../public/docs/new-year-trees.md"), "utf8")
+);
+
+function publishedSections() {
+  return PUBLISHED_SECTIONS;
+}
+
+describe("New Year tree card photos", () => {
+  test.each(PUBLISHED_SECTIONS.map((section) => [section.title, section]))(
+    "%s has a readable JPEG and card text",
+    (_title, section) => {
+      const imagePath = path.join(__dirname, "../../public", section.image);
+      const bytes = fs.readFileSync(imagePath);
+
+      expect(section.latin).toBeTruthy();
+      expect(section.imageAlt).toBe(section.title);
+      expect(section.image.startsWith("images/new_year_trees/")).toBe(true);
+      expect(section.paragraphs.length).toBeGreaterThanOrEqual(2);
+      expect(bytes.length).toBeGreaterThan(8000);
+      expect(bytes[0]).toBe(0xff);
+      expect(bytes[1]).toBe(0xd8);
+      expect(bytes[2]).toBe(0xff);
+      expect(resolveTreeImageUrl(section.image, "/flora35")).toBe(`/flora35/${section.image}`);
+    }
+  );
 });
