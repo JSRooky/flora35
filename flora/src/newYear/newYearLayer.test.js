@@ -11,7 +11,11 @@ import {
 } from "./newYearTime";
 import placesData from "./newYearPlaces.json";
 import { russianPlaceName } from "./newYearPlaceNames";
-import { makePlacesFeatureCollection, treeIconScaleForPlace } from "./newYearPlaces";
+import {
+  filterPlacesForMapView,
+  makePlacesFeatureCollection,
+  treeIconScaleForPlace
+} from "./newYearPlaces";
 import { getNightMapClipPath } from "./newYearMapSplit";
 
 describe("New Year map layer schedule", () => {
@@ -86,6 +90,33 @@ describe("New Year map layer schedule", () => {
     })).toBe(true);
     expect(treeIconScaleForPlace("Moscow")).toBe(treeIconScaleForPlace("Moscow"));
     expect(treeIconScaleForPlace("Moscow")).not.toBe(treeIconScaleForPlace("Kazan"));
+  });
+
+  test("keeps regional trees and only nearby small trees in the current view", () => {
+    const places = makePlacesFeatureCollection(new Date("2026-12-31T12:00:00Z"));
+    const far = filterPlacesForMapView(places, {
+      zoom: 3,
+      bounds: { west: 20, south: 40, east: 180, north: 82 },
+      minZoom: 5
+    });
+    const close = filterPlacesForMapView(places, {
+      zoom: 6,
+      bounds: { west: 37, south: 55, east: 38, north: 56 },
+      minZoom: 5
+    });
+
+    expect(far.features.every((feature) => feature.properties.small === false)).toBe(true);
+    expect(far.features).toHaveLength(89);
+    expect(close.features.some((feature) => feature.properties.small)).toBe(true);
+    expect(close.features.length).toBeLessThan(places.features.length);
+    expect(
+      close.features
+        .filter((feature) => feature.properties.small)
+        .every((feature) => {
+          const [longitude, latitude] = feature.geometry.coordinates;
+          return longitude >= 36.88 && longitude <= 38.12 && latitude >= 54.88 && latitude <= 56.12;
+        })
+    ).toBe(true);
   });
 
   test("clips Night to the side east of the moving front", () => {

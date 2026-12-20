@@ -85,6 +85,21 @@
   white-space: nowrap;
 }
 
+:root[data-flora-new-year-mode="on"] .point-hover-tooltip,
+:root[data-flora-new-year-mode="on"] .mapboxgl-popup:not(.new-year-tree-popup),
+:root[data-flora-new-year-mode="on"] .module-menu,
+:root[data-flora-new-year-mode="on"] .module-panel-stack,
+:root[data-flora-new-year-mode="on"] .basemap-picker,
+:root[data-flora-new-year-mode="on"] .map-corner-controls,
+:root[data-flora-new-year-mode="on"] .map-zoom-control,
+:root[data-flora-new-year-mode="on"] .panel-taskbar,
+:root[data-flora-new-year-mode="on"] .timeline-slider-wrap,
+:root[data-flora-new-year-mode="on"] .external-load-status,
+:root[data-flora-new-year-mode="on"] .about-project-overlay,
+:root[data-flora-new-year-mode="on"] .feedback-widget {
+  display: none !important;
+}
+
 .new-year-legend {
   width: max-content;
   max-width: min(290px, calc(100vw - 32px));
@@ -309,6 +324,14 @@
   100% {
     --tree-bend: 0deg;
   }
+}
+
+:root[data-flora-perf="low"] .new-year-tree-marker--color .new-year-tree-marker__image {
+  visibility: visible;
+}
+
+:root[data-flora-perf="low"] .new-year-tree-marker__bend {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initMap } from "./components/initMap";
 import { addNewYearLayer } from "./newYear/newYearLayer";
+import { isNewYearPresentationMode } from "./newYear/newYearMode";
 import {
   addArealLayer,
   clearArealLayer,
@@ -461,6 +462,28 @@ export default function MapView() {
   }, []);
   const [markersVisible, setMarkersVisibleState] = useState(DEFAULT_MARKERS_VISIBLE);
   const [mapReady, setMapReady] = useState(false);
+  const [newYearPresentationMode, setNewYearPresentationMode] = useState(() =>
+    isNewYearPresentationMode()
+  );
+
+  useEffect(() => {
+    const syncNewYearPresentationMode = () => {
+      const nextMode = isNewYearPresentationMode();
+      setNewYearPresentationMode(nextMode);
+      if (nextMode) {
+        document.documentElement.dataset.floraNewYearMode = "on";
+      } else {
+        delete document.documentElement.dataset.floraNewYearMode;
+      }
+    };
+
+    syncNewYearPresentationMode();
+    const timerId = window.setInterval(syncNewYearPresentationMode, 1000);
+    return () => {
+      window.clearInterval(timerId);
+      delete document.documentElement.dataset.floraNewYearMode;
+    };
+  }, []);
 
   useEffect(() => {
     applyClusterRegnumColors(clusterRegnumColors);
@@ -3596,7 +3619,7 @@ export default function MapView() {
     pointsDataRevision,
     regionAddModeRef,
     regionBoundsDisplaySource,
-    regionBoundsEnabled,
+    regionBoundsEnabled: regionBoundsEnabled && !newYearPresentationMode,
     regionBoundsSettings,
     regionBufferKm,
     regionCatalog,
@@ -3786,10 +3809,12 @@ export default function MapView() {
     });
 
     // Виден только выбранный слой данных; «Скрыть точки» действует внутри него.
-    setMarkersVisible(map.current, localDataActive ? mapMarkersVisible : false);
+    // В новогоднем режиме точки рабочего слоя скрыты, чтобы на карте остались ёлки.
+    const dataMarkersVisible = !newYearPresentationMode && mapMarkersVisible;
+    setMarkersVisible(map.current, localDataActive ? dataMarkersVisible : false);
 
-    setRegionLoadSummaryActive(externalOnly || tempOnly);
-    setLoadedPointMarkersRequested(externalOnly && mapMarkersVisible);
+    setRegionLoadSummaryActive(!newYearPresentationMode && (externalOnly || tempOnly));
+    setLoadedPointMarkersRequested(!newYearPresentationMode && externalOnly && mapMarkersVisible);
     setRegionLoadSummaryOptions({
       mode: tempOnly ? "temp" : "external",
       includeGbif,
@@ -3797,7 +3822,13 @@ export default function MapView() {
       hiddenRegionIds: externalProcessingFilters.hiddenRegionIds ?? []
     });
 
-    if (externalOnly) {
+    if (newYearPresentationMode) {
+      setGbifVisibility(map.current, false);
+      setInatVisibility(map.current, false);
+      setTempLayersVisibility(map.current, false);
+      setMergedVisibility(map.current, false);
+      setRedBookVisibility(map.current, false);
+    } else if (externalOnly) {
       setGbifVisibility(map.current, mapMarkersVisible && includeGbif);
       setInatVisibility(
         map.current,
@@ -3829,16 +3860,18 @@ export default function MapView() {
       }
     }
 
-    setTempLayersVisibility(map.current, tempOnly);
+    if (!newYearPresentationMode) {
+      setTempLayersVisibility(map.current, tempOnly);
 
-    setMergedVisibility(
-      map.current,
-      mergedOnly && mergedPointsVisible && mapMarkersVisible
-    );
-    setRedBookVisibility(
-      map.current,
-      redbookOnly && redBookPointsVisible && mapMarkersVisible
-    );
+      setMergedVisibility(
+        map.current,
+        mergedOnly && mergedPointsVisible && mapMarkersVisible
+      );
+      setRedBookVisibility(
+        map.current,
+        redbookOnly && redBookPointsVisible && mapMarkersVisible
+      );
+    }
   }, [
     mapMarkersVisible,
     localDataActive,
@@ -3853,7 +3886,8 @@ export default function MapView() {
     mapReady,
     compactPointDisplay,
     externalProcessingFilters,
-    tempLayersRevision
+    tempLayersRevision,
+    newYearPresentationMode
   ]);
 
   useEffect(() => {
@@ -3989,9 +4023,13 @@ export default function MapView() {
       refreshHeatmapSourceOptions(tempOnly);
       // Тепловая карта только по переключателям: общая — в «Группах точек»,
       // отдельные — у временных слоёв. Порог числа точек её сам не включает.
-      setHeatmapEnabled(map.current, heatmapEnabled, locationFilters);
+      setHeatmapEnabled(
+        map.current,
+        heatmapEnabled && !newYearPresentationMode,
+        locationFilters
+      );
       syncTempLayerHeatmaps(map.current, {
-        active: tempOnly,
+        active: tempOnly && !newYearPresentationMode,
         filters: locationFilters,
         layers: getTempLayers()
       });
@@ -4001,7 +4039,14 @@ export default function MapView() {
     return () => {
       window.clearTimeout(timerId);
     };
-  }, [heatmapEnabled, locationFilters, tempOnly, tempLayersRevision, heatmapSettings]);
+  }, [
+    heatmapEnabled,
+    locationFilters,
+    tempOnly,
+    tempLayersRevision,
+    heatmapSettings,
+    newYearPresentationMode
+  ]);
 
   useEffect(() => {
     if (!analysisPanelOpen) {
@@ -4026,7 +4071,8 @@ export default function MapView() {
     }
 
     let cancelled = false;
-    const layerIdsWithVisibleFeatures = Object.entries(boundsFeatureVisibility)
+    const visibleBounds = newYearPresentationMode ? {} : boundsFeatureVisibility;
+    const layerIdsWithVisibleFeatures = Object.entries(visibleBounds)
       .filter(([, visible]) => visible)
       .map(([featureKey]) => featureKey.split(":")[0])
       .filter((layerId, index, layerIds) => layerIds.indexOf(layerId) === index);
@@ -4037,7 +4083,7 @@ export default function MapView() {
       );
     }
 
-    syncBoundsFeaturesVisibility(map.current, boundsFeatureVisibility)
+    syncBoundsFeaturesVisibility(map.current, visibleBounds)
       .then((errors) => {
         if (!cancelled) {
           setBoundsLayerErrors(errors);
@@ -4057,7 +4103,7 @@ export default function MapView() {
     return () => {
       cancelled = true;
     };
-  }, [boundsFeatureVisibility, mapReady]);
+  }, [boundsFeatureVisibility, mapReady, newYearPresentationMode]);
 
   useEffect(() => {
     if (activeModule !== MODULE_IDS.OOPT || !mapReady || !isFirebaseConfigured()) {
@@ -6611,6 +6657,7 @@ export default function MapView() {
 
   return (
     <>
+      {!newYearPresentationMode && (
       <ModuleMenu
         activeModule={activeModule}
         onModuleSelect={handleModuleSelect}
@@ -6636,7 +6683,8 @@ export default function MapView() {
         onSaveUserSettings={handleSaveMapConfig}
         onLoadUserSettings={handleLoadMapConfig}
       />
-      {experimentalPrompt ? (
+      )}
+      {!newYearPresentationMode && experimentalPrompt ? (
         <ExperimentalFeatureDialog
           featureId={experimentalPrompt}
           onContinue={handleExperimentalContinue}
@@ -6661,8 +6709,10 @@ export default function MapView() {
           <YandexLogo className="yandex-basemap-logo-image" aria-hidden="true" focusable="false" />
         </a>
       )}
-      <BasemapPicker basemapMode={basemapMode} onBasemapModeChange={setBasemapMode} />
-      {showModulePanelStack && (
+      {!newYearPresentationMode && (
+        <BasemapPicker basemapMode={basemapMode} onBasemapModeChange={setBasemapMode} />
+      )}
+      {!newYearPresentationMode && showModulePanelStack && (
         <div className="module-panel-stack">
           {tempArchivePanelOpen && !isPanelMinimized(PANEL_IDS.TEMP_ARCHIVE) && (
             <TempLayerArchivePanel
@@ -7172,6 +7222,8 @@ export default function MapView() {
           )}
         </div>
       )}
+      {!newYearPresentationMode && (
+      <>
       <TimelineSlider
         visible={activeModule === MODULE_IDS.TIMELINE}
         year={timelineYear}
@@ -7380,7 +7432,13 @@ export default function MapView() {
         bottomOccupyPx={timelineBottomOccupyPx}
         onOpenPanel={handleOpenExternalLoadPanel}
       />
-      <MapZoomControl map={mapReady ? map.current : null} />
+      </>
+      )}
+      {!newYearPresentationMode && (
+        <MapZoomControl map={mapReady ? map.current : null} />
+      )}
+      {!newYearPresentationMode && (
+      <>
       <MapCornerControls
         activeFilters={activeMapFilters}
         onFiltersReset={handleMapFiltersReset}
@@ -7415,6 +7473,8 @@ export default function MapView() {
         onSettingsChange={handleCompactGridSettingsChange}
         onClose={() => setCompactGridSettingsOpen(false)}
       />
+      </>
+      )}
     </>
   );
 }

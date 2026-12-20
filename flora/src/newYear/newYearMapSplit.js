@@ -3,7 +3,8 @@ import {
   NEW_YEAR_FRONT_SOUTH_LATITUDE
 } from "./newYearTime";
 
-const FRONT_SAMPLE_COUNT = 48;
+// Фронт — прямая линия по одной долготе, для clip достаточно южной и северной точки.
+const FRONT_SAMPLE_COUNT = 1;
 const EMPTY_CLIP_PATH = "polygon(0 0, 0 0, 0 0)";
 
 function isInsideViewport(point, width, height) {
