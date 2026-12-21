@@ -1,3 +1,5 @@
+import { fetchNewYearAsset, resolveNewYearMediaUrl } from "./newYearPreload";
+import { createNewYearSnowfall } from "./newYearSnow";
 import { describePlaceNewYear } from "./newYearTime";
 import {
   parseNewYearTreesMarkdown,
@@ -42,7 +44,7 @@ function appendFormattedText(parent, text) {
 function loadTreeSections() {
   if (!treeSectionsPromise) {
     const publicUrl = process.env.PUBLIC_URL || "";
-    treeSectionsPromise = fetch(resolveTreeImageUrl(TREES_MARKDOWN, publicUrl))
+    treeSectionsPromise = fetchNewYearAsset(resolveTreeImageUrl(TREES_MARKDOWN, publicUrl))
       .then((response) => {
         if (!response.ok) {
           throw new Error(`Не удалось прочитать ${TREES_MARKDOWN}`);
@@ -59,7 +61,7 @@ function loadTreeSections() {
 }
 
 function popupAssetUrl(fileName) {
-  return `${process.env.PUBLIC_URL || ""}/images/new_year_popup/${fileName}`;
+  return resolveNewYearMediaUrl(`${process.env.PUBLIC_URL || ""}/images/new_year_popup/${fileName}`);
 }
 
 function ensurePopupCssVars() {
@@ -152,7 +154,7 @@ export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
     onOpenSpecies();
   });
 
-  root.append(head, divider, moment, more);
+  root.append(createNewYearSnowfall({ count: 22 }), head, divider, moment, more);
 
   let themeReady = false;
   const applyTheme = (night) => {
@@ -296,7 +298,9 @@ export function createSpeciesPanel() {
     placeholder.hidden = false;
     image.hidden = true;
     image.alt = section?.imageAlt || section?.title || "";
-    const imageUrl = resolveTreeImageUrl(section?.image, process.env.PUBLIC_URL || "");
+    const imageUrl = resolveNewYearMediaUrl(
+      resolveTreeImageUrl(section?.image, process.env.PUBLIC_URL || "")
+    );
     if (imageUrl) {
       image.src = imageUrl;
       return;

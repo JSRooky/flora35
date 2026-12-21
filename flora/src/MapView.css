@@ -149,6 +149,504 @@
   color: #cbd5e1;
 }
 
+.new-year-player {
+  --ny-player-ink: #3d4a32;
+  --ny-player-muted: #6a6248;
+  --ny-player-fill: #3f6a45;
+  --ny-player-track: #e4d3b0;
+  --ny-player-thumb: #f7f1e4;
+  position: absolute;
+  left: 16px;
+  bottom: 28px;
+  z-index: 8;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  color: var(--ny-player-ink);
+  font-family: "Segoe UI", Arial, sans-serif;
+  pointer-events: auto;
+}
+
+.new-year-player--night {
+  --ny-player-ink: #f6efe2;
+  --ny-player-muted: #f0d7a2;
+  --ny-player-fill: #e4c27a;
+  --ny-player-track: rgba(228, 194, 122, 0.38);
+  --ny-player-thumb: #f3d48a;
+}
+
+.new-year-player[hidden],
+.new-year-player__toggle[hidden],
+.new-year-player__panel[hidden],
+.new-year-player__playlist[hidden],
+.new-year-player__status[hidden] {
+  display: none;
+}
+
+.new-year-player__toggle,
+.new-year-player__icon,
+.new-year-player__play,
+.new-year-player__track {
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.new-year-player__toggle-label {
+  position: relative;
+  z-index: 1;
+}
+
+.new-year-player__toggle {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  min-width: 176px;
+  padding: 8px 14px;
+  border: 1px solid #e0c48a;
+  border-radius: 999px;
+  background: #f6efe0;
+  box-shadow: 0 8px 22px rgba(40, 32, 18, 0.18);
+  text-align: left;
+}
+
+.new-year-player--night .new-year-player__toggle {
+  border-color: rgba(232, 196, 122, 0.7);
+  background: #0c2c2a;
+}
+
+.new-year-player--open {
+  width: min(320px, calc(100vw - 24px));
+}
+
+.new-year-player__panel {
+  box-sizing: border-box;
+  position: relative;
+  width: 100%;
+  height: 100px;
+  padding: 16px 8px 7px 74px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ny-player-light-bg) center / 100% 100% no-repeat;
+  box-shadow: 0 8px 18px rgba(40, 32, 18, 0.22);
+}
+
+.new-year-player--night .new-year-player__panel {
+  background-image: var(--ny-player-dark-bg);
+}
+
+.new-year-player__only-dark,
+.new-year-player__glyph--dark {
+  display: none;
+}
+
+.new-year-player--night .new-year-player__only-light,
+.new-year-player--night .new-year-player__glyph--light {
+  display: none;
+}
+
+.new-year-player--night .new-year-player__only-dark,
+.new-year-player--night .new-year-player__glyph--dark {
+  display: block;
+}
+
+.new-year-player__body {
+  position: relative;
+  z-index: 4;
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding-right: 36px;
+}
+
+.new-year-player__title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--ny-player-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.new-year-player__status,
+.new-year-player__time {
+  margin: 0;
+  color: var(--ny-player-muted);
+  font-size: 9px;
+}
+
+.new-year-player__status {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 6;
+  padding: 4px 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: rgba(255, 248, 236, 0.94);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.new-year-player--night .new-year-player__status {
+  background: rgba(8, 32, 30, 0.94);
+}
+
+.new-year-player__progress-row,
+.new-year-player__transport,
+.new-year-player__volume {
+  display: flex;
+  align-items: center;
+}
+
+.new-year-player__progress-row,
+.new-year-player__transport {
+  gap: 4px;
+}
+
+.new-year-player__progress {
+  flex: 1 1 auto;
+  height: 6px;
+}
+
+.new-year-player__time {
+  flex: 0 0 auto;
+  min-width: 52px;
+  text-align: right;
+}
+
+.new-year-player__icon,
+.new-year-player__play {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  background: transparent;
+}
+
+.new-year-player__play {
+  width: 26px;
+  height: 26px;
+}
+
+.new-year-player__glyph {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.new-year-player__play .new-year-player__glyph {
+  width: 26px;
+  height: 26px;
+}
+
+.new-year-player__glyph--pause,
+.new-year-player--playing .new-year-player__glyph--play {
+  display: none;
+}
+
+.new-year-player--playing .new-year-player__glyph--pause.new-year-player__glyph--light,
+.new-year-player--night.new-year-player--playing .new-year-player__glyph--pause.new-year-player__glyph--dark {
+  display: block;
+}
+
+.new-year-player--night.new-year-player--playing .new-year-player__glyph--pause.new-year-player__glyph--light {
+  display: none;
+}
+
+.new-year-player__icon--on {
+  filter: drop-shadow(0 0 4px rgba(63, 106, 69, 0.55));
+}
+
+.new-year-player--night .new-year-player__icon--on {
+  filter: drop-shadow(0 0 5px rgba(240, 210, 130, 0.8));
+}
+
+.new-year-player__volume {
+  gap: 3px;
+  margin-left: auto;
+}
+
+.new-year-player__volume .new-year-player__glyph {
+  width: 13px;
+  height: 13px;
+}
+
+.new-year-player__volume input {
+  width: 36px;
+  height: 6px;
+}
+
+.new-year-player__progress,
+.new-year-player__volume input {
+  appearance: none;
+  border-radius: 99px;
+  background: linear-gradient(
+    90deg,
+    var(--ny-player-fill) var(--ny-progress, 0%),
+    var(--ny-player-track) var(--ny-progress, 0%)
+  );
+}
+
+.new-year-player__progress::-webkit-slider-thumb,
+.new-year-player__volume input::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #d7b56a;
+  border-radius: 50%;
+  background: var(--ny-player-thumb);
+  box-shadow: 0 1px 3px rgba(70, 52, 24, 0.25);
+}
+
+.new-year-player__progress::-moz-range-thumb,
+.new-year-player__volume input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid #d7b56a;
+  border-radius: 50%;
+  background: var(--ny-player-thumb);
+}
+
+.new-year-player__side {
+  position: absolute;
+  top: 14px;
+  right: 8px;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.new-year-player__more {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+}
+
+.new-year-player__more span {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #3d4a32;
+}
+
+.new-year-player--night .new-year-player__more span {
+  background: #f0d7a2;
+}
+
+.new-year-player--night .new-year-player__time {
+  position: relative;
+  z-index: 5;
+  text-shadow: 0 1px 4px rgba(4, 16, 16, 0.9);
+}
+
+.new-year-player:has(.new-year-player__status:not([hidden])) .new-year-player__playlist {
+  bottom: calc(100% + 40px);
+}
+
+.new-year-player__playlist {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 7;
+  display: grid;
+  gap: 4px;
+  min-width: 210px;
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: 220px;
+  overflow: auto;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 248, 236, 0.96);
+  box-shadow: 0 8px 20px rgba(40, 32, 18, 0.16);
+}
+
+.new-year-player--night .new-year-player__playlist {
+  background: rgba(8, 32, 30, 0.96);
+}
+
+.new-year-player__track {
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+}
+
+.new-year-player__track--current {
+  background: rgba(95, 115, 64, 0.16);
+}
+
+@keyframes new-year-player-wave {
+  0%,
+  100% {
+    transform: scaleY(0.55);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.new-year-player__panel > * {
+  position: relative;
+}
+
+.new-year-player__side,
+.new-year-player__playlist,
+.new-year-player__status,
+.new-year-snowfall {
+  position: absolute;
+}
+
+.new-year-snowfall {
+  --ny-snow-core: rgba(255, 255, 255, 0.98);
+  --ny-snow-mid: rgba(226, 238, 248, 0.78);
+  --ny-snow-edge: rgba(186, 210, 230, 0.1);
+  --ny-snow-glow: rgba(255, 255, 255, 0.42);
+  --ny-snow-arm: rgba(244, 250, 255, 0.92);
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.new-year-tree-balloon > .new-year-snowfall {
+  z-index: 1;
+}
+
+.new-year-player__toggle > .new-year-snowfall {
+  z-index: 0;
+}
+
+.new-year-snowfall span {
+  position: absolute;
+  top: var(--ny-snow-rest);
+  left: var(--ny-snow-x);
+  width: var(--ny-snow-size);
+  height: var(--ny-snow-size);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 34% 30%, var(--ny-snow-core), var(--ny-snow-mid) 48%, var(--ny-snow-edge) 76%);
+  box-shadow: 0 0 3px var(--ny-snow-glow);
+  opacity: var(--ny-snow-opacity);
+  animation: new-year-snow-drift var(--ny-snow-duration) linear infinite;
+  animation-delay: var(--ny-snow-delay);
+}
+
+.new-year-snowfall span.new-year-snowfall__flake--far {
+  opacity: calc(var(--ny-snow-opacity) * 0.78);
+}
+
+.new-year-snowfall span.new-year-snowfall__flake--near {
+  box-shadow: 0 0 5px var(--ny-snow-glow);
+}
+
+.new-year-snowfall span.new-year-snowfall__flake--oval {
+  width: calc(var(--ny-snow-size) * 1.45);
+  height: calc(var(--ny-snow-size) * 0.72);
+  border-radius: 62% 38% 58% 42%;
+}
+
+.new-year-snowfall span.new-year-snowfall__flake--soft {
+  border-radius: 46% 54% 42% 58%;
+}
+
+.new-year-snowfall span.new-year-snowfall__flake--near.new-year-snowfall__flake--soft {
+  box-shadow: 0 0 6px var(--ny-snow-glow);
+}
+
+.new-year-snowfall span.new-year-snowfall__flake--crystal {
+  width: calc(var(--ny-snow-size) * 0.34);
+  height: calc(var(--ny-snow-size) * 0.34);
+  background: var(--ny-snow-arm);
+  box-shadow:
+    0 calc(var(--ny-snow-size) * -0.42) 0 0 var(--ny-snow-arm),
+    0 calc(var(--ny-snow-size) * 0.42) 0 0 var(--ny-snow-arm),
+    calc(var(--ny-snow-size) * 0.42) 0 0 0 var(--ny-snow-arm),
+    calc(var(--ny-snow-size) * -0.42) 0 0 0 var(--ny-snow-arm),
+    calc(var(--ny-snow-size) * 0.3) calc(var(--ny-snow-size) * 0.3) 0 0 var(--ny-snow-arm),
+    calc(var(--ny-snow-size) * -0.3) calc(var(--ny-snow-size) * 0.3) 0 0 var(--ny-snow-arm),
+    calc(var(--ny-snow-size) * 0.3) calc(var(--ny-snow-size) * -0.3) 0 0 var(--ny-snow-arm),
+    calc(var(--ny-snow-size) * -0.3) calc(var(--ny-snow-size) * -0.3) 0 0 var(--ny-snow-arm);
+}
+
+.new-year-player:not(.new-year-player--night) .new-year-snowfall,
+.new-year-tree-balloon:not(.new-year-tree-balloon--night) .new-year-snowfall {
+  --ny-snow-core: rgba(255, 255, 255, 0.96);
+  --ny-snow-mid: rgba(98, 128, 162, 0.8);
+  --ny-snow-edge: rgba(74, 104, 138, 0.14);
+  --ny-snow-glow: rgba(74, 104, 138, 0.32);
+  --ny-snow-arm: rgba(78, 108, 142, 0.82);
+}
+
+@keyframes new-year-snow-drift {
+  0% {
+    top: -16%;
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--ny-snow-opacity);
+  }
+  22% {
+    transform: translate3d(var(--ny-snow-sway), 0, 0) rotate(calc(var(--ny-snow-spin) * 0.22));
+  }
+  41% {
+    transform: translate3d(calc(var(--ny-snow-drift) * -0.45), 0, 0) rotate(calc(var(--ny-snow-spin) * 0.41));
+  }
+  63% {
+    transform: translate3d(var(--ny-snow-drift), 0, 0) rotate(calc(var(--ny-snow-spin) * 0.63));
+  }
+  82% {
+    transform: translate3d(calc(var(--ny-snow-sway) * -0.7), 0, 0) rotate(calc(var(--ny-snow-spin) * 0.82));
+  }
+  100% {
+    top: 116%;
+    transform: translate3d(calc(var(--ny-snow-drift) * 0.25), 0, 0) rotate(var(--ny-snow-spin));
+    opacity: 0.12;
+  }
+}
+
+@media (max-width: 360px) {
+  .new-year-player--open {
+    width: calc(100vw - 24px);
+  }
+
+  .new-year-player__panel {
+    padding-left: 64px;
+  }
+
+  .new-year-player__volume input {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .new-year-snowfall span {
+    animation: none;
+  }
+}
+
+:root[data-flora-perf="low"] .new-year-snowfall span {
+  animation: none;
+}
+
+:root[data-flora-map-moving] .new-year-snowfall span,
+:root[data-flora-map-moving] .new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__bend,
+:root[data-flora-map-moving] .new-year-tree-marker--small.new-year-tree-marker--grown.new-year-tree-marker--color .new-year-tree-marker__image,
+:root[data-flora-map-moving] .new-year-tree-marker--color .new-year-tree-ornament {
+  animation-play-state: paused;
+}
+
 @property --tree-bend {
   syntax: "<angle>";
   inherits: true;
@@ -369,7 +867,7 @@
 
 .new-year-card-fireworks {
   inset: -56px -64px -28px;
-  z-index: 4;
+  z-index: 5;
 }
 
 .new-year-city-fireworks canvas,
@@ -1282,3 +1780,4 @@
   background: rgba(42, 157, 143, 0.14);
   outline: none;
 }
+

@@ -19,8 +19,10 @@
   },
   "scripts": {
     "copy-help-docs": "node scripts/copy-help-docs.js",
-    "prestart": "npm run copy-help-docs",
-    "prebuild": "npm run copy-help-docs",
+    "index-new-year-audio": "node scripts/index-new-year-audio.js",
+    "index-new-year-preload": "node scripts/index-new-year-preload.js",
+    "prestart": "npm run copy-help-docs && npm run index-new-year-audio && npm run index-new-year-preload",
+    "prebuild": "npm run copy-help-docs && npm run index-new-year-audio && npm run index-new-year-preload",
     "start": "node scripts/start-dev.js",
     "build": "cross-env GENERATE_SOURCEMAP=false react-scripts build",
     "test": "react-scripts test",

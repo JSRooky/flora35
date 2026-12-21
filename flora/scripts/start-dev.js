@@ -1,9 +1,14 @@
 const { spawn } = require("child_process");
 const path = require("path");
 const { copyHelpDocs, watchHelpDocs } = require("./copy-help-docs");
+const { writeNewYearPlaylist, watchNewYearAudio } = require("./index-new-year-audio");
+const { writeNewYearPreloadManifest } = require("./index-new-year-preload");
 
 copyHelpDocs();
 watchHelpDocs();
+writeNewYearPlaylist();
+writeNewYearPreloadManifest();
+watchNewYearAudio();
 
 const child = spawn(
   "npx",

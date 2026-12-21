@@ -2,6 +2,12 @@ import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useStat
 import { initMap } from "./components/initMap";
 import { addNewYearLayer } from "./newYear/newYearLayer";
 import { isNewYearPresentationMode } from "./newYear/newYearMode";
+import { ensureNewYearPreload } from "./newYear/newYearPreload";
+import {
+  mountNewYearScreens,
+  setNewYearMapInteractionsLocked,
+  shouldShowNewYearWelcome
+} from "./newYear/newYearSplash";
 import {
   addArealLayer,
   clearArealLayer,
@@ -343,7 +349,8 @@ import {
   applyPerformanceMode,
   isLowPerformanceMode,
   loadPerformanceMode,
-  savePerformanceMode
+  savePerformanceMode,
+  startFrameBudgetWatch
 } from "./config/performanceMode";
 import ExperimentalFeatureDialog from "./components/ExperimentalFeatureDialog";
 import {
@@ -465,6 +472,61 @@ export default function MapView() {
   const [newYearPresentationMode, setNewYearPresentationMode] = useState(() =>
     isNewYearPresentationMode()
   );
+
+  useEffect(() => {
+    if (!isNewYearPresentationMode()) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    const needWelcome = shouldShowNewYearWelcome();
+    const screens = mountNewYearScreens();
+    const preload = ensureNewYearPreload().catch(() => null);
+
+    if (needWelcome) {
+      setNewYearMapInteractionsLocked(map.current, true);
+    }
+
+    (async () => {
+      if (needWelcome) {
+        await screens.waitForWelcome();
+        if (!cancelled) {
+          setNewYearMapInteractionsLocked(map.current, false);
+        }
+      }
+      if (cancelled) {
+        return;
+      }
+      screens.showLoad();
+      await Promise.all([
+        preload,
+        new Promise((resolve) => {
+          window.setTimeout(resolve, 800);
+        })
+      ]);
+      if (!cancelled) {
+        screens.close();
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      setNewYearMapInteractionsLocked(map.current, false);
+      screens.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isNewYearPresentationMode() || !mapReady) {
+      return undefined;
+    }
+    if (document.documentElement.dataset.floraNewYearWelcome !== "open") {
+      return undefined;
+    }
+
+    setNewYearMapInteractionsLocked(map.current, true);
+    return () => setNewYearMapInteractionsLocked(map.current, false);
+  }, [mapReady]);
 
   useEffect(() => {
     const syncNewYearPresentationMode = () => {
@@ -606,6 +668,14 @@ export default function MapView() {
 
   useEffect(() => {
     applyPerformanceMode(performanceMode);
+    if (isLowPerformanceMode(performanceMode)) {
+      return undefined;
+    }
+
+    return startFrameBudgetWatch(() => {
+      setPerformanceMode(PERFORMANCE_MODES.LOW);
+      savePerformanceMode(PERFORMANCE_MODES.LOW);
+    });
   }, [performanceMode]);
   const [regionBoundsEnabled, setRegionBoundsVisible] = useState(false);
   const [regionCatalog, setRegionCatalog] = useState([]);
@@ -6452,6 +6522,9 @@ export default function MapView() {
         });
 
         try {
+          if (isNewYearPresentationMode()) {
+            await ensureNewYearPreload().catch(() => null);
+          }
           const cleanupNewYearLayer = addNewYearLayer(
             mapInstance,
             () => map.current === mapInstance

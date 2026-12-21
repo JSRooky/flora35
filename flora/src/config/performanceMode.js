@@ -78,3 +78,83 @@ export function applyPerformanceMode(mode) {
 export function isLowPerformanceMode(mode) {
   return normalizePerformanceMode(mode) === PERFORMANCE_MODES.LOW;
 }
+
+/** Кадр длиннее этого порога считаем медленным: около 31 кадра в секунду. */
+export const FRAME_BUDGET_SLOW_MS = 32;
+export const FRAME_BUDGET_SAMPLE_COUNT = 90;
+export const FRAME_BUDGET_SLOW_RATIO = 0.7;
+export const FRAME_BUDGET_WARMUP_MS = 4000;
+
+export function shouldEnableLowPerformanceFromFrames(
+  frameDurationsMs,
+  {
+    slowMs = FRAME_BUDGET_SLOW_MS,
+    slowRatio = FRAME_BUDGET_SLOW_RATIO,
+    sampleCount = FRAME_BUDGET_SAMPLE_COUNT
+  } = {}
+) {
+  if (!Array.isArray(frameDurationsMs) || frameDurationsMs.length < sampleCount) {
+    return false;
+  }
+
+  const windowFrames = frameDurationsMs.slice(-sampleCount);
+  const slowFrames = windowFrames.filter((duration) => duration >= slowMs).length;
+  return slowFrames / windowFrames.length >= slowRatio;
+}
+
+/**
+ * Следит за длительностью кадров и один раз вызывает onSlow,
+ * если отрисовка стабильно не укладывается в бюджет.
+ */
+export function startFrameBudgetWatch(onSlow, options = {}) {
+  if (
+    typeof window === "undefined" ||
+    typeof window.requestAnimationFrame !== "function" ||
+    typeof onSlow !== "function"
+  ) {
+    return () => {};
+  }
+
+  const warmupMs = options.warmupMs ?? FRAME_BUDGET_WARMUP_MS;
+  const startedAt = window.performance?.now?.() ?? Date.now();
+  const samples = [];
+  let frameId = 0;
+  let lastFrameAt = 0;
+  let stopped = false;
+
+  const tick = (now) => {
+    if (stopped) {
+      return;
+    }
+
+    if (typeof document !== "undefined" && document.hidden) {
+      lastFrameAt = now;
+      frameId = window.requestAnimationFrame(tick);
+      return;
+    }
+
+    if (lastFrameAt > 0 && now - startedAt >= warmupMs) {
+      samples.push(now - lastFrameAt);
+      if (samples.length > FRAME_BUDGET_SAMPLE_COUNT) {
+        samples.shift();
+      }
+      if (shouldEnableLowPerformanceFromFrames(samples, options)) {
+        stopped = true;
+        onSlow();
+        return;
+      }
+    }
+
+    lastFrameAt = now;
+    frameId = window.requestAnimationFrame(tick);
+  };
+
+  frameId = window.requestAnimationFrame(tick);
+  return () => {
+    stopped = true;
+    if (frameId) {
+      window.cancelAnimationFrame(frameId);
+      frameId = 0;
+    }
+  };
+}
