@@ -14,7 +14,7 @@ const child = spawn(
   "npx",
   [
     "cross-env",
-    "REACT_APP_NEW_YEAR_PREVIEW=1",
+    "REACT_APP_NEW_YEAR_TEST_EVE=1",
     "GENERATE_SOURCEMAP=false",
     "react-scripts",
     "start"

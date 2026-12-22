@@ -24,6 +24,12 @@ import { createSpeciesPanel, createTreeBalloonContent } from "./newYearTreeCard"
 import { russianPlaceName } from "./newYearPlaceNames";
 import { shouldUseNewYearPreviewClock } from "./newYearMode";
 import {
+  ensureNewYearClockConfigured,
+  getNewYearClockDate,
+  isNewYearClockAccelerated,
+  subscribeNewYearClock
+} from "./newYearClock";
+import {
   FIREWORKS_SHOW_MS,
   cityFireworksScreenRect,
   screenRectsOverlap,
@@ -544,10 +550,15 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   const previewEventYear = previewMode
     ? getNewYearPreviewEventYear(new Date(previewStartedAt))
     : null;
-  const getCurrentDate = () =>
-    previewMode
-      ? getNewYearPreviewDate(previewEventYear, Date.now() - previewStartedAt)
-      : new Date();
+  if (!previewMode) {
+    ensureNewYearClockConfigured();
+  }
+  const getCurrentDate = () => {
+    if (previewMode) {
+      return getNewYearPreviewDate(previewEventYear, Date.now() - previewStartedAt);
+    }
+    return getNewYearClockDate();
+  };
   const mobileLayout = isNewYearMobileDevice();
   applyNewYearMobileDataset(mobileLayout);
   const newYearPlayer = createNewYearPlayer({
@@ -2139,7 +2150,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     const second = Math.floor(date.getTime() / 1_000);
     if (
       shouldRefreshNewYearLayer({
-        previewMode,
+        previewMode: previewMode || isNewYearClockAccelerated(),
         frontIsMoving: getNewYearFrontLongitude(date) !== null,
         minuteChanged: minute !== lastUpdateMinute,
         secondChanged: second !== lastUpdateSecond,
@@ -2149,9 +2160,17 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       update(date);
     }
   }, CHECK_INTERVAL_MS);
+  const unsubscribeClock = previewMode
+    ? () => {}
+    : subscribeNewYearClock(() => {
+        if (!disposed) {
+          update(getCurrentDate());
+        }
+      });
 
   return () => {
     disposed = true;
+    unsubscribeClock();
     coverObserver?.disconnect();
     perfObserver?.disconnect();
     window.clearInterval(timer);

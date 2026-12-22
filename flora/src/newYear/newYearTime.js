@@ -194,6 +194,26 @@ export function getNewYearPreviewDate(eventYear, elapsedMs) {
   return new Date(start + (end - start) * progress);
 }
 
+/**
+ * Тестовые часы: календарь уже 31 декабря, а время суток и ход минут
+ * совпадают с настоящими московскими часами.
+ */
+export function getNewYearRealtimeTestDate(realDate = new Date()) {
+  const parts = getZonedDateParts(realDate, MOSCOW_TIME_ZONE);
+  const eventYear = getNewYearPreviewEventYear(realDate);
+  const hour = parts.hour === 24 ? 0 : parts.hour;
+  const utcMs = zonedWallTimeToUtcMs(
+    eventYear - 1,
+    12,
+    31,
+    hour,
+    parts.minute,
+    parts.second || 0,
+    MOSCOW_TIME_ZONE
+  );
+  return new Date(utcMs + realDate.getMilliseconds());
+}
+
 export function isNewYearLayerActive(date) {
   const { month, day, hour, minute } = getZonedDateParts(date, MOSCOW_TIME_ZONE);
   const minuteOfDay = hour * 60 + minute;

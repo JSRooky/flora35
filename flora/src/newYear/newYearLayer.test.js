@@ -6,6 +6,7 @@ import {
   getNewYearFrontLongitude,
   getNewYearPreviewDate,
   getNewYearPreviewEventYear,
+  getNewYearRealtimeTestDate,
   hasCelebratedNewYear,
   isNewYearLayerActive,
   isNewYearPlaceOnNightSide,
@@ -104,6 +105,18 @@ describe("New Year map layer schedule", () => {
     expect(petropavlovsk(before).properties.afterNewYear).toBe(false);
     expect(petropavlovsk(places).properties.afterNewYear).toBe(true);
     expect(moscow.properties.afterNewYear).toBe(false);
+  });
+
+  test("maps an ordinary day onto 31 December and keeps the real clock speed", () => {
+    const realNow = new Date("2026-12-22T14:38:00.250Z");
+    const later = new Date("2026-12-22T14:40:00.250Z");
+    const testNow = getNewYearRealtimeTestDate(realNow);
+    const testLater = getNewYearRealtimeTestDate(later);
+
+    expect(testNow.toISOString()).toBe("2026-12-31T14:38:00.250Z");
+    expect(testLater.getTime() - testNow.getTime()).toBe(later.getTime() - realNow.getTime());
+    expect(isNewYearLayerActive(testNow)).toBe(true);
+    expect(formatPlaceLocalTime(testNow, "Europe/Moscow")).toBe("17:38");
   });
 
   test("simulates the full New Year sweep in preview mode", () => {

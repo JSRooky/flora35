@@ -1,0 +1,77 @@
+.new-year-time-scale {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: calc(12px + env(safe-area-inset-left, 0px));
+  z-index: 1200;
+  box-sizing: border-box;
+  width: min(228px, calc(100vw - 24px));
+  padding: 8px 8px 9px;
+  border: 1px solid #e0c48a;
+  border-radius: 14px;
+  background: rgba(246, 239, 224, 0.94);
+  box-shadow: 0 8px 18px rgba(40, 32, 18, 0.18);
+  color: #1d3b28;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.new-year-time-scale__title,
+.new-year-time-scale__clock {
+  margin: 0;
+  text-align: center;
+}
+
+.new-year-time-scale__title {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.new-year-time-scale__clock {
+  margin-top: 2px;
+  font-size: 13px;
+}
+
+.new-year-time-scale__options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.new-year-time-scale__option {
+  min-height: 28px;
+  padding: 4px 2px;
+  border: 1px solid #d7c39a;
+  border-radius: 999px;
+  background: #fffaf1;
+  color: #1d3b28;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+.new-year-time-scale__option--on {
+  border-color: #1d4a32;
+  background: #1d4a32;
+  color: #f7f1e4;
+}
+
+.new-year-time-scale__option:hover,
+.new-year-time-scale__option:focus-visible {
+  filter: brightness(1.05);
+}
+
+.new-year-time-scale__option:focus-visible {
+  outline: 2px solid #e0c48a;
+  outline-offset: 1px;
+}
+
+:root[data-flora-new-year-cover="open"] .new-year-time-scale,
+:root[data-flora-new-year-welcome="open"] .new-year-time-scale {
+  display: none;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-time-scale {
+  width: min(210px, calc(100vw - 20px));
+  padding: 7px;
+}

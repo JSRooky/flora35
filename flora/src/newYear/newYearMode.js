@@ -25,6 +25,21 @@ export function isNewYearPreviewEnabled(
   return envPreview === "1";
 }
 
+/** Тестовое 31 декабря с обычным ходом часов: `?newYearEve=1`, либо `REACT_APP_NEW_YEAR_TEST_EVE=1`. */
+export function isNewYearTestEveEnabled(
+  search = currentSearch(),
+  envTestEve = process.env.REACT_APP_NEW_YEAR_TEST_EVE
+) {
+  const testEveParameter = readSearchParam(search, "newYearEve");
+  if (testEveParameter === "1") {
+    return true;
+  }
+  if (testEveParameter === "0") {
+    return false;
+  }
+  return envTestEve === "1";
+}
+
 export function isNewYearModeForced(search = currentSearch()) {
   return readSearchParam(search, "newYearMode") === "1";
 }
@@ -35,15 +50,19 @@ export function isNewYearModeDisabled(search = currentSearch()) {
 
 /**
  * Ускоренные часы превью: обычное превью, либо новогодний режим вне праздничного окна.
- * В самом окне режим идёт по настоящему времени.
+ * Тестовое 31 декабря и само праздничное окно идут по настоящему ходу часов.
  */
 export function shouldUseNewYearPreviewClock({
   search = currentSearch(),
   date = new Date(),
-  envPreview = process.env.REACT_APP_NEW_YEAR_PREVIEW
+  envPreview = process.env.REACT_APP_NEW_YEAR_PREVIEW,
+  envTestEve = process.env.REACT_APP_NEW_YEAR_TEST_EVE
 } = {}) {
   if (isNewYearPreviewEnabled(search, envPreview)) {
     return true;
+  }
+  if (isNewYearTestEveEnabled(search, envTestEve)) {
+    return false;
   }
   return isNewYearModeForced(search) && !isNewYearLayerActive(date);
 }
@@ -56,12 +75,17 @@ export function shouldUseNewYearPreviewClock({
 export function isNewYearPresentationMode({
   search = currentSearch(),
   date = new Date(),
-  envPreview = process.env.REACT_APP_NEW_YEAR_PREVIEW
+  envPreview = process.env.REACT_APP_NEW_YEAR_PREVIEW,
+  envTestEve = process.env.REACT_APP_NEW_YEAR_TEST_EVE
 } = {}) {
   if (isNewYearModeDisabled(search)) {
     return false;
   }
-  if (isNewYearModeForced(search) || isNewYearPreviewEnabled(search, envPreview)) {
+  if (
+    isNewYearModeForced(search) ||
+    isNewYearPreviewEnabled(search, envPreview) ||
+    isNewYearTestEveEnabled(search, envTestEve)
+  ) {
     return true;
   }
   return isNewYearLayerActive(date);

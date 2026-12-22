@@ -5,6 +5,7 @@ import { isNewYearPresentationMode } from "./newYear/newYearMode";
 import { ensureNewYearPreload } from "./newYear/newYearPreload";
 import { applyNewYearCursors, clearNewYearCursors } from "./newYear/newYearCursors";
 import NewYearPerfToggle from "./newYear/NewYearPerfToggle";
+import NewYearTimeScaleToggle from "./newYear/NewYearTimeScaleToggle";
 import {
   mountNewYearScreens,
   setNewYearMapInteractionsLocked,
@@ -7513,7 +7514,10 @@ export default function MapView() {
       </>
       )}
       {newYearPresentationMode ? (
-        <NewYearPerfToggle onChange={handlePerformanceModeChange} />
+        <>
+          <NewYearTimeScaleToggle />
+          <NewYearPerfToggle onChange={handlePerformanceModeChange} />
+        </>
       ) : null}
       {!newYearPresentationMode && (
         <MapZoomControl map={mapReady ? map.current : null} />

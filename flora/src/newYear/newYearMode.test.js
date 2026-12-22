@@ -1,6 +1,7 @@
 import {
   isNewYearPresentationMode,
   isNewYearPreviewEnabled,
+  isNewYearTestEveEnabled,
   shouldUseNewYearPreviewClock
 } from "./newYearMode";
 
@@ -83,6 +84,36 @@ describe("New Year presentation mode", () => {
         search: "?newYearPreview=1&newYearMode=0",
         date: ordinaryDay,
         envPreview: undefined
+      })
+    ).toBe(false);
+  });
+
+  test("test eve keeps presentation mode on an ordinary day and uses the real clock", () => {
+    expect(isNewYearTestEveEnabled("?newYearEve=1", undefined)).toBe(true);
+    expect(isNewYearTestEveEnabled("?newYearEve=0", "1")).toBe(false);
+    expect(isNewYearTestEveEnabled("", "1")).toBe(true);
+    expect(
+      isNewYearPresentationMode({
+        search: "",
+        date: ordinaryDay,
+        envPreview: undefined,
+        envTestEve: "1"
+      })
+    ).toBe(true);
+    expect(
+      shouldUseNewYearPreviewClock({
+        search: "",
+        date: ordinaryDay,
+        envPreview: undefined,
+        envTestEve: "1"
+      })
+    ).toBe(false);
+    expect(
+      shouldUseNewYearPreviewClock({
+        search: "?newYearMode=1",
+        date: ordinaryDay,
+        envPreview: undefined,
+        envTestEve: "1"
       })
     ).toBe(false);
   });
