@@ -3,6 +3,8 @@ const HOUR_MS = 60 * 60 * 1000;
 export const NEW_YEAR_PREVIEW_DURATION_MS = 5 * 60 * 1000;
 /** Стандартный закат с рефракцией: солнце на −0,83°. */
 const SUNSET_ALTITUDE_DEG = -0.833;
+/** Конец гражданских сумерек: солнце на −6°. */
+const CIVIL_TWILIGHT_ALTITUDE_DEG = -6;
 const TWILIGHT_REFERENCE_LATITUDE = 60;
 
 /** Широтный отрезок линии фронта (и выборка для clip-path). */
@@ -72,6 +74,20 @@ function subsolarLongitude(date) {
   return wrapLongitude(15 * (12 - utcHours) - equationOfTimeDegrees(date));
 }
 
+function solarEventHourAngleDegrees(latitude, altitudeDeg, declination) {
+  const phi = (latitude * Math.PI) / 180;
+  const altitude = (altitudeDeg * Math.PI) / 180;
+  const cosHourAngle =
+    (Math.sin(altitude) - Math.sin(phi) * Math.sin(declination)) /
+    (Math.cos(phi) * Math.cos(declination));
+
+  if (cosHourAngle < -1 || cosHourAngle > 1) {
+    return null;
+  }
+
+  return (Math.acos(cosHourAngle) * 180) / Math.PI;
+}
+
 /**
  * Долгота вечернего терминатора (наступление сумерек) на широте latitude.
  * Восточнее этой долготы 31 декабря уже темно.
@@ -79,21 +95,44 @@ function subsolarLongitude(date) {
 export function getEveningTwilightLongitude(date, latitude) {
   const eventYear = getNewYearEventYear(date);
   const declination = december31DeclinationRadians(eventYear);
-  const phi = (latitude * Math.PI) / 180;
-  const altitude = (SUNSET_ALTITUDE_DEG * Math.PI) / 180;
-  const cosHourAngle =
-    (Math.sin(altitude) - Math.sin(phi) * Math.sin(declination)) /
-    (Math.cos(phi) * Math.cos(declination));
+  const hourAngle = solarEventHourAngleDegrees(latitude, SUNSET_ALTITUDE_DEG, declination);
 
-  if (cosHourAngle < -1) {
-    return NEW_YEAR_FRONT_WEST_LONGITUDE - 30;
-  }
-  if (cosHourAngle > 1) {
-    return 180;
+  if (hourAngle == null) {
+    const phi = (latitude * Math.PI) / 180;
+    const altitude = (SUNSET_ALTITUDE_DEG * Math.PI) / 180;
+    const cosHourAngle =
+      (Math.sin(altitude) - Math.sin(phi) * Math.sin(declination)) /
+      (Math.cos(phi) * Math.cos(declination));
+    return cosHourAngle < -1 ? NEW_YEAR_FRONT_WEST_LONGITUDE - 30 : 180;
   }
 
-  const hourAngle = (Math.acos(cosHourAngle) * 180) / Math.PI;
   return wrapLongitude(subsolarLongitude(date) + hourAngle);
+}
+
+/**
+ * Средняя ширина гражданских сумерек 31 декабря в градусах долготы.
+ * Учитываются широты, где в этот день есть и закат, и конец сумерек.
+ */
+export function getMeanCivilTwilightLongitudeSpan(date) {
+  const declination = december31DeclinationRadians(getNewYearEventYear(date));
+  let sum = 0;
+  let count = 0;
+
+  for (let latitude = -90; latitude <= 90; latitude += 1) {
+    const sunsetHour = solarEventHourAngleDegrees(latitude, SUNSET_ALTITUDE_DEG, declination);
+    const civilHour = solarEventHourAngleDegrees(
+      latitude,
+      CIVIL_TWILIGHT_ALTITUDE_DEG,
+      declination
+    );
+    if (sunsetHour == null || civilHour == null || civilHour <= sunsetHour) {
+      continue;
+    }
+    sum += civilHour - sunsetHour;
+    count += 1;
+  }
+
+  return count > 0 ? sum / count : 0;
 }
 
 export function getTwilightFrontSamples(date) {

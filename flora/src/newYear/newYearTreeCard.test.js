@@ -50,6 +50,7 @@ describe("New Year species card", () => {
     const more = panel.element.querySelector(".new-year-trees-panel__more");
 
     expect(panel.isOpen()).toBe(true);
+    expect(panel.element.querySelector(".new-year-trees-panel__close-bar").textContent).toBe("Закрыть");
     expect(more.textContent).toBe("... и другие ёлки");
     expect(["Сосна обыкновенная", "Ель обыкновенная"]).toContain(firstTitle);
 

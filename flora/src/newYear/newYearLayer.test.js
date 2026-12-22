@@ -2,6 +2,7 @@ import {
   describePlaceNewYear,
   formatPlaceLocalTime,
   getEveningTwilightLongitude,
+  getMeanCivilTwilightLongitudeSpan,
   getNewYearFrontLongitude,
   getNewYearPreviewDate,
   getNewYearPreviewEventYear,
@@ -17,7 +18,7 @@ import {
   makePlacesFeatureCollection,
   treeIconScaleForPlace
 } from "./newYearPlaces";
-import { getNightMapClipPath } from "./newYearMapSplit";
+import { getNightMapClipPath, getNightMapMaskImage, getTwilightBlurPx } from "./newYearMapSplit";
 
 describe("New Year map layer schedule", () => {
   test("turns on at 00:01 and turns off at 08:00 Moscow time", () => {
@@ -149,6 +150,29 @@ describe("New Year map layer schedule", () => {
     expect(clipPath).toMatch(/^polygon\(/);
     expect(clipPath).toContain("100.000% 0.000%");
     expect(clipPath).toContain("100.000% 100.000%");
+  });
+
+  test("averages civil twilight width across latitudes and feathers the night mask", () => {
+    const date = new Date("2026-12-31T10:00:00Z");
+    const span = getMeanCivilTwilightLongitudeSpan(date);
+    const map = {
+      getContainer: () => ({ getBoundingClientRect: () => ({ width: 1000, height: 800 }) }),
+      getCenter: () => ({ lng: 50, lat: 60 }),
+      project: (coordinate) => {
+        const [longitude, latitude] = Array.isArray(coordinate)
+          ? coordinate
+          : [coordinate.lng, coordinate.lat];
+        return { x: longitude * 10, y: 800 - latitude * 4 };
+      }
+    };
+
+    expect(span).toBeGreaterThan(5);
+    expect(span).toBeLessThan(15);
+    expect(getTwilightBlurPx(map, 50, span)).toBeCloseTo(span * 10, 5);
+
+    const mask = decodeURIComponent(getNightMapMaskImage(map, 50, span * 10));
+    expect(mask).toContain("feGaussianBlur");
+    expect(mask).toContain(`stdDeviation="${((span * 10) / 2).toFixed(2)}"`);
   });
 
   test("shows local time and a countdown until midnight in that city", () => {

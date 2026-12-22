@@ -304,7 +304,12 @@ export function createSpeciesPanel() {
     image.removeAttribute("src");
   };
 
-  panel.append(closeButton, body, moreButton);
+  const closeBar = document.createElement("button");
+  closeBar.type = "button";
+  closeBar.className = "new-year-trees-panel__close-bar";
+  closeBar.textContent = "Закрыть";
+
+  panel.append(closeButton, body, moreButton, closeBar);
 
   let open = false;
   let showRequest = 0;
@@ -366,6 +371,7 @@ export function createSpeciesPanel() {
   };
 
   closeButton.addEventListener("click", () => setOpen(false));
+  closeBar.addEventListener("click", () => setOpen(false));
   moreButton.addEventListener("click", (event) => {
     event.preventDefault();
     showNextSection();

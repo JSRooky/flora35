@@ -15,6 +15,12 @@
   display: none !important;
 }
 
+/* Пока висит заставка, карты под ней не композитим: они всё равно не видны. */
+:root[data-flora-new-year-cover="open"] .mapboxgl-canvas,
+:root[data-flora-new-year-cover="open"] .new-year-night-map {
+  visibility: hidden;
+}
+
 .yandex-basemap-logo {
   position: fixed;
   left: 10px;
@@ -100,55 +106,6 @@
   display: none !important;
 }
 
-.new-year-legend {
-  width: max-content;
-  max-width: min(290px, calc(100vw - 32px));
-  padding: 9px 11px;
-  border-radius: 8px;
-  color: #f8fafc;
-  background: rgba(15, 23, 42, 0.9);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
-  font-size: 12px;
-  line-height: 1.4;
-  white-space: normal;
-  pointer-events: none;
-}
-
-.new-year-legend__title {
-  display: block;
-  margin-bottom: 5px;
-  font-size: 13px;
-}
-
-.new-year-legend__row {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.new-year-legend__swatch {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  flex: 0 0 11px;
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  border-radius: 2px;
-}
-
-.new-year-legend__swatch--before {
-  background: #f8fafc;
-}
-
-.new-year-legend__swatch--after {
-  background: #050914;
-}
-
-.new-year-legend__schedule {
-  display: block;
-  margin-top: 5px;
-  color: #cbd5e1;
-}
-
 .new-year-player {
   --ny-player-ink: #3d4a32;
   --ny-player-muted: #6a6248;
@@ -227,14 +184,42 @@
 .new-year-player__toggle-label {
   position: relative;
   z-index: 1;
+  white-space: nowrap;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.new-year-player__toggle .new-year-player__toggle-icon {
+  display: none;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+}
+
+.new-year-player:not(.new-year-player--night):not(.new-year-player--playing)
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--play.new-year-player__glyph--light,
+.new-year-player--night:not(.new-year-player--playing)
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--play.new-year-player__glyph--dark,
+.new-year-player--playing:not(.new-year-player--night)
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--pause.new-year-player__glyph--light,
+.new-year-player--night.new-year-player--playing
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--pause.new-year-player__glyph--dark {
+  display: block;
 }
 
 .new-year-player__toggle {
   position: relative;
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   overflow: hidden;
-  min-width: 176px;
-  padding: 8px 14px;
+  min-width: 0;
+  padding: 7px 16px 7px 8px;
   border: 1px solid #e0c48a;
   border-radius: 999px;
   background: #f6efe0;
@@ -394,6 +379,25 @@
 
 .new-year-player--night.new-year-player--playing .new-year-player__glyph--pause.new-year-player__glyph--light {
   display: none;
+}
+
+.new-year-player__toggle .new-year-player__toggle-icon {
+  display: none;
+}
+
+.new-year-player:not(.new-year-player--night):not(.new-year-player--playing)
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--play.new-year-player__glyph--light,
+.new-year-player--night:not(.new-year-player--playing)
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--play.new-year-player__glyph--dark,
+.new-year-player--playing:not(.new-year-player--night)
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--pause.new-year-player__glyph--light,
+.new-year-player--night.new-year-player--playing
+  .new-year-player__toggle
+  .new-year-player__toggle-icon.new-year-player__glyph--pause.new-year-player__glyph--dark {
+  display: block;
 }
 
 .new-year-player__icon--on {
@@ -1387,6 +1391,167 @@
 .new-year-trees-panel__more:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.new-year-trees-panel__close-bar {
+  display: none;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player {
+  left: 50%;
+  right: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player--open {
+  left: 50%;
+  right: auto;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-width: calc(100vw - 24px);
+  transform: translateX(-50%);
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__toggle:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  min-width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 14px;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__toggle-label,
+:root[data-flora-new-year-mobile="on"] .new-year-player__toggle > .new-year-snowfall {
+  display: none;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__toggle-icon {
+  width: 28px;
+  height: 28px;
+  flex-basis: 28px;
+}
+
+:root[data-flora-new-year-mobile="on"]
+  .new-year-player:not(.new-year-player--night):not(.new-year-player--playing)
+  .new-year-player__toggle-icon.new-year-player__glyph--play.new-year-player__glyph--light,
+:root[data-flora-new-year-mobile="on"]
+  .new-year-player--night:not(.new-year-player--playing)
+  .new-year-player__toggle-icon.new-year-player__glyph--play.new-year-player__glyph--dark,
+:root[data-flora-new-year-mobile="on"]
+  .new-year-player--playing:not(.new-year-player--night)
+  .new-year-player__toggle-icon.new-year-player__glyph--pause.new-year-player__glyph--light,
+:root[data-flora-new-year-mobile="on"]
+  .new-year-player--night.new-year-player--playing
+  .new-year-player__toggle-icon.new-year-player__glyph--pause.new-year-player__glyph--dark {
+  display: block;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__panel:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  min-height: 0;
+  padding: 8px 14px;
+  overflow: visible;
+  border: 1px solid #e0c48a;
+  border-radius: 999px;
+  background: #f6efe0;
+  box-shadow: 0 8px 22px rgba(40, 32, 18, 0.18);
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player--night .new-year-player__panel {
+  border-color: rgba(232, 196, 122, 0.7);
+  background: #0c2c2a;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__title,
+:root[data-flora-new-year-mobile="on"] .new-year-player__progress-row,
+:root[data-flora-new-year-mobile="on"] .new-year-player__volume,
+:root[data-flora-new-year-mobile="on"] .new-year-player__side,
+:root[data-flora-new-year-mobile="on"] .new-year-player__playlist,
+:root[data-flora-new-year-mobile="on"] .new-year-player__panel > .new-year-snowfall,
+:root[data-flora-new-year-mobile="on"] .new-year-player__transport > [aria-label="Перемешать"],
+:root[data-flora-new-year-mobile="on"] .new-year-player__transport > [aria-label="Повтор"] {
+  display: none;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__body {
+  display: flex;
+  padding: 0;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__transport {
+  gap: 10px;
+  justify-content: center;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__icon,
+:root[data-flora-new-year-mobile="on"] .new-year-player__play {
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__play {
+  width: 68px;
+  height: 68px;
+  min-width: 68px;
+  min-height: 68px;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__icon .new-year-player__glyph {
+  width: 34px;
+  height: 34px;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-player__play .new-year-player__glyph {
+  width: 44px;
+  height: 44px;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-trees-panel {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4500;
+  width: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: #fff;
+  transform: translateY(100%);
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-trees-panel--open {
+  transform: translateY(0);
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-trees-panel__body {
+  flex: 1;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-trees-panel__close {
+  display: none;
+}
+
+:root[data-flora-new-year-mobile="on"] .new-year-trees-panel__close-bar {
+  display: block;
+  flex: none;
+  margin: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: #3f6a45;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -34,7 +34,7 @@ async function rememberCachedMedia(cache, urls) {
 
   await Promise.all(
     urls.map(async (url) => {
-      if (mediaUrls.has(url)) {
+      if (mediaUrls.has(url) || isDeferredNewYearAsset(url)) {
         return;
       }
       const hit = await cache.match(url);
@@ -73,6 +73,24 @@ export function preloadProgress(done, total) {
 export function missingPreloadUrls(urls, cachedUrls) {
   const cached = cachedUrls instanceof Set ? cachedUrls : new Set(cachedUrls || []);
   return urls.filter((url) => !cached.has(url));
+}
+
+/** Фото видов и записи плеера не нужны для первого кадра карты. */
+export function isDeferredNewYearAsset(url) {
+  const value = String(url || "");
+  return (
+    value.includes("/images/new_year_trees/") ||
+    (value.includes("/audio/new-year/") && /\.mp3(?:$|\?)/i.test(value))
+  );
+}
+
+export function splitNewYearPreloadUrls(urls) {
+  const critical = [];
+  const deferred = [];
+  (urls || []).forEach((url) => {
+    (isDeferredNewYearAsset(url) ? deferred : critical).push(url);
+  });
+  return { critical, deferred };
 }
 
 function emit(progress) {
@@ -176,72 +194,80 @@ export async function preloadNewYearAssets({
   await registerWorker(publicUrl).catch(() => null);
 
   const urls = await collectNewYearPreloadUrls({ publicUrl, fetchImpl });
+  const { critical, deferred } = splitNewYearPreloadUrls(urls);
   const cache = await cacheStorage.open(NEW_YEAR_PRELOAD_CACHE);
   const cachedUrls = await cachedUrlSet(cache, urls);
-  const missing = missingPreloadUrls(urls, cachedUrls);
+  const missingCritical = missingPreloadUrls(critical, cachedUrls);
+  const missingDeferred = missingPreloadUrls(deferred, cachedUrls);
 
-  if (!missing.length) {
-    await rememberCachedMedia(cache, urls);
-    try {
-      localStorage.setItem(NEW_YEAR_PRELOAD_FLAG, String(urls.length));
-    } catch {
-      // Проверка кэша уже прошла, запись флага не обязательна.
-    }
-    report({
-      phase: "done",
-      done: urls.length,
-      total: urls.length,
-      ratio: 1,
-      label: "Файлы уже сохранены"
-    });
-    return { cached: true, downloaded: 0, total: urls.length };
-  }
-
-  let done = urls.length - missing.length;
-  report({
-    phase: "download",
-    done,
-    total: urls.length,
-    ratio: preloadProgress(done, urls.length),
-    label: "Загружаем новогодние файлы"
-  });
-
-  const queue = [...missing];
-  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
-    while (queue.length) {
-      const url = queue.shift();
-      try {
-        await downloadUrl(cache, url, fetchImpl);
-      } catch {
-        // Один недоступный файл не должен останавливать остальную загрузку.
-      }
-      done += 1;
+  const downloadMissing = async (missing, { total, reportProgress }) => {
+    let done = total - missing.length;
+    if (reportProgress) {
       report({
         phase: "download",
         done,
-        total: urls.length,
-        ratio: preloadProgress(done, urls.length),
+        total,
+        ratio: preloadProgress(done, total),
         label: "Загружаем новогодние файлы"
       });
     }
-  });
-  await Promise.all(workers);
-  await rememberCachedMedia(cache, urls);
+
+    const queue = [...missing];
+    const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+      while (queue.length) {
+        const url = queue.shift();
+        try {
+          await downloadUrl(cache, url, fetchImpl);
+        } catch {
+          // Один недоступный файл не должен останавливать остальную загрузку.
+        }
+        done += 1;
+        if (reportProgress) {
+          report({
+            phase: "download",
+            done,
+            total,
+            ratio: preloadProgress(done, total),
+            label: "Загружаем новогодние файлы"
+          });
+        }
+      }
+    });
+    await Promise.all(workers);
+  };
+
+  if (missingCritical.length) {
+    await downloadMissing(missingCritical, { total: critical.length, reportProgress: true });
+  }
+  await rememberCachedMedia(cache, critical);
 
   try {
     localStorage.setItem(NEW_YEAR_PRELOAD_FLAG, String(urls.length));
   } catch {
-    // Следующее открытие всё равно проверит сам кэш.
+    // Проверка кэша уже прошла, запись флага не обязательна.
   }
 
   report({
     phase: "done",
-    done: urls.length,
-    total: urls.length,
+    done: critical.length,
+    total: critical.length,
     ratio: 1,
-    label: "Готово"
+    label: missingCritical.length ? "Готово" : "Файлы уже сохранены"
   });
-  return { cached: false, downloaded: missing.length, total: urls.length };
+
+  if (missingDeferred.length) {
+    downloadMissing(missingDeferred, {
+      total: deferred.length,
+      reportProgress: false
+    }).catch(() => {});
+  }
+
+  return {
+    cached: missingCritical.length === 0,
+    downloaded: missingCritical.length,
+    total: critical.length,
+    deferred: missingDeferred.length
+  };
 }
 
 export function ensureNewYearPreload(options) {

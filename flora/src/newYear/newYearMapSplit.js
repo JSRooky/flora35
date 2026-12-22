@@ -191,9 +191,17 @@ function frontSamples(front) {
   return front;
 }
 
+function mapViewportSize(map) {
+  const canvas = map.getCanvas?.();
+  if (canvas?.clientWidth && canvas?.clientHeight) {
+    return { width: canvas.clientWidth, height: canvas.clientHeight };
+  }
+  return map.getContainer().getBoundingClientRect();
+}
+
 function nightPolygon(map, front) {
   const samples = frontSamples(front);
-  const { width, height } = map.getContainer().getBoundingClientRect();
+  const { width, height } = mapViewportSize(map);
   if (width <= 0 || height <= 0 || samples.length < 2) {
     return { kind: "empty", width, height };
   }
@@ -307,8 +315,22 @@ export function getNightMapClipPath(map, front) {
   return toClipPath(region.polygon, region.width, region.height);
 }
 
-/** Мягкая маска ночной карты: белое — ночь, край размыт. */
-export function getNightMapMaskImage(map, front) {
+/** Ширина сумеречной полосы на экране: градусы долготы, переведённые в пиксели. */
+export function getTwilightBlurPx(map, frontLongitude, longitudeSpan) {
+  if (!(longitudeSpan > 0) || frontLongitude == null) {
+    return 0;
+  }
+
+  const start = map.project([frontLongitude, 60]);
+  const end = map.project([frontLongitude + longitudeSpan, 60]);
+  const width = Math.abs(end.x - start.x);
+  const viewport = mapViewportSize(map);
+  const cap = Math.max(viewport.width, viewport.height) * 0.28;
+  return Math.min(width, cap);
+}
+
+/** Мягкая маска ночной карты: белое — ночь, край размыт на ширину сумерек. */
+export function getNightMapMaskImage(map, front, blurPx) {
   const region = nightPolygon(map, front);
   if (region.kind === "full") {
     return "full";
@@ -317,10 +339,10 @@ export function getNightMapMaskImage(map, front) {
     return "empty";
   }
 
-  const blur = Math.max(5, Math.round(Math.min(region.width, region.height) * 0.008));
+  const blur = Math.max(1, blurPx / 2);
   const points = region.polygon
     .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
     .join(" ");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${region.width}" height="${region.height}"><defs><filter id="feather" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="${blur}"/></filter></defs><polygon points="${points}" fill="white" filter="url(#feather)"/></svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${region.width}" height="${region.height}"><defs><filter id="feather" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${blur.toFixed(2)}"/></filter></defs><polygon points="${points}" fill="white" filter="url(#feather)"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }

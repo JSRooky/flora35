@@ -32,6 +32,17 @@ export function tracksFromNewYearCatalog(files) {
     .map(trackFromNewYearFile);
 }
 
+export function shuffledTrackOrder(length, random = Math.random) {
+  const order = Array.from({ length: Math.max(0, length) }, (_, index) => index);
+  for (let index = order.length - 1; index > 0; index -= 1) {
+    const swapWith = Math.min(index, Math.floor(random() * (index + 1)));
+    const current = order[index];
+    order[index] = order[swapWith];
+    order[swapWith] = current;
+  }
+  return order;
+}
+
 export async function loadNewYearTracks(publicUrl = process.env.PUBLIC_URL || "") {
   try {
     const response = await fetchNewYearAsset(newYearPlaylistUrl(publicUrl));
@@ -79,7 +90,10 @@ function iconButton(className, label, lightSrc, darkSrc) {
 export function createNewYearPlayer({
   tracks: initialTracks,
   publicUrl = process.env.PUBLIC_URL || "",
-  onUserGesture
+  onUserGesture,
+  shuffle: initialShuffle = true,
+  random = Math.random,
+  mobile = false
 } = {}) {
   let tracks = Array.isArray(initialTracks) ? initialTracks : [];
   let destroyed = false;
@@ -88,9 +102,12 @@ export function createNewYearPlayer({
   let volume = 0.1;
   let visible = true;
   let night = false;
-  let shuffle = false;
+  let shuffle = initialShuffle !== false;
   let repeat = false;
   let playlistOpen = false;
+  let playlistSignature = "";
+  let remaining = [];
+  let history = [];
 
   const light = (file) => assetUrl("light", file, publicUrl);
   const dark = (file) => assetUrl("dark", file, publicUrl);
@@ -105,10 +122,29 @@ export function createNewYearPlayer({
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "new-year-player__toggle";
+  toggle.setAttribute("aria-label", "Слушать Новый год");
   const toggleLabel = document.createElement("span");
   toggleLabel.className = "new-year-player__toggle-label";
   toggleLabel.textContent = "Слушать Новый год";
-  toggle.append(createNewYearSnowfall({ count: 8 }), toggleLabel);
+  const togglePlayLight = glyph("light", light("play.png"));
+  const togglePlayDark = glyph("dark", dark("play.png"));
+  const togglePauseLight = glyph("light", light("pause.png"));
+  const togglePauseDark = glyph("dark", dark("pause.png"));
+  togglePlayLight.classList.add("new-year-player__glyph--play", "new-year-player__toggle-icon");
+  togglePlayDark.classList.add("new-year-player__glyph--play", "new-year-player__toggle-icon");
+  togglePauseLight.classList.add("new-year-player__glyph--pause", "new-year-player__toggle-icon");
+  togglePauseDark.classList.add("new-year-player__glyph--pause", "new-year-player__toggle-icon");
+  toggle.append(
+    createNewYearSnowfall({ count: 8 }),
+    togglePlayLight,
+    togglePlayDark,
+    togglePauseLight,
+    togglePauseDark,
+    toggleLabel
+  );
+  if (mobile) {
+    root.classList.add("new-year-player--mobile");
+  }
 
   const panel = document.createElement("div");
   panel.className = "new-year-player__panel";
@@ -236,6 +272,12 @@ export function createNewYearPlayer({
   };
 
   const paintPlaylist = () => {
+    const signature = `${playlistOpen ? 1 : 0}|${index}|${tracks.map((track) => track.id).join("\n")}`;
+    if (signature === playlistSignature) {
+      playlist.hidden = !playlistOpen;
+      return;
+    }
+    playlistSignature = signature;
     playlist.replaceChildren();
     tracks.forEach((track, trackIndex) => {
       const item = document.createElement("button");
@@ -245,7 +287,7 @@ export function createNewYearPlayer({
       item.classList.toggle("new-year-player__track--current", trackIndex === index);
       item.addEventListener("click", () => {
         onUserGesture?.();
-        index = trackIndex;
+        selectTrack(trackIndex);
         loadCurrent();
         playCurrent();
       });
@@ -307,19 +349,81 @@ export function createNewYearPlayer({
     paint();
   };
 
+  const rememberTrack = (trackIndex) => {
+    if (history[history.length - 1] !== trackIndex) {
+      history.push(trackIndex);
+    }
+    remaining = remaining.filter((item) => item !== trackIndex);
+  };
+
+  const startPlaybackOrder = () => {
+    remaining = [];
+    history = [];
+    if (!tracks.length) {
+      index = 0;
+      return;
+    }
+    if (!shuffle) {
+      index = 0;
+      history = [0];
+      return;
+    }
+    const order = shuffledTrackOrder(tracks.length, random);
+    index = order[0];
+    remaining = order.slice(1);
+    history = [index];
+  };
+
+  const refillShuffleBag = () => {
+    remaining = shuffledTrackOrder(tracks.length, random).filter((trackIndex) => trackIndex !== index);
+  };
+
+  const selectTrack = (trackIndex) => {
+    index = trackIndex;
+    if (shuffle) {
+      rememberTrack(trackIndex);
+    }
+  };
+
   const step = (direction) => {
     if (tracks.length < 1) {
       return;
     }
-    if (shuffle && tracks.length > 1) {
-      let nextIndex = index;
-      while (nextIndex === index) {
-        nextIndex = Math.floor(Math.random() * tracks.length);
-      }
-      index = nextIndex;
+    if (!shuffle) {
+      index = (index + direction + tracks.length) % tracks.length;
       return;
     }
-    index = (index + direction + tracks.length) % tracks.length;
+    if (direction < 0) {
+      if (history.length > 1) {
+        const current = history.pop();
+        if (!remaining.includes(current)) {
+          remaining.unshift(current);
+        }
+        index = history[history.length - 1];
+      }
+      return;
+    }
+    if (!remaining.length) {
+      refillShuffleBag();
+    }
+    if (!remaining.length) {
+      return;
+    }
+    index = remaining.shift();
+    history.push(index);
+  };
+
+  const collapsePlayer = () => {
+    expanded = false;
+    playlistOpen = false;
+    paint();
+  };
+
+  const handleMobileOutsidePointer = (event) => {
+    if (!mobile || !expanded || root.contains(event.target)) {
+      return;
+    }
+    collapsePlayer();
   };
 
   toggle.addEventListener("click", () => {
@@ -328,11 +432,11 @@ export function createNewYearPlayer({
     paint();
   });
 
-  collapse.addEventListener("click", () => {
-    expanded = false;
-    playlistOpen = false;
-    paint();
-  });
+  if (mobile) {
+    document.addEventListener("pointerdown", handleMobileOutsidePointer);
+  }
+
+  collapse.addEventListener("click", collapsePlayer);
 
   playlistButton.addEventListener("click", () => {
     playlistOpen = !playlistOpen;
@@ -341,6 +445,10 @@ export function createNewYearPlayer({
 
   shuffleButton.addEventListener("click", () => {
     shuffle = !shuffle;
+    if (shuffle) {
+      history = tracks.length ? [index] : [];
+      refillShuffleBag();
+    }
     paint();
   });
 
@@ -424,6 +532,7 @@ export function createNewYearPlayer({
 
   setRangeFill(progress, 0);
   setRangeFill(volumeInput, volume);
+  startPlaybackOrder();
   loadCurrent();
   paint();
 
@@ -433,7 +542,7 @@ export function createNewYearPlayer({
         return;
       }
       tracks = loaded;
-      index = 0;
+      startPlaybackOrder();
       loadCurrent();
       paint();
     });
@@ -458,6 +567,7 @@ export function createNewYearPlayer({
     },
     destroy() {
       destroyed = true;
+      document.removeEventListener("pointerdown", handleMobileOutsidePointer);
       aurora.destroy();
       audio.pause();
       audio.removeAttribute("src");

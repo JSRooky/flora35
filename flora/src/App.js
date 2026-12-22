@@ -4,6 +4,7 @@ import { addNewYearLayer } from "./newYear/newYearLayer";
 import { isNewYearPresentationMode } from "./newYear/newYearMode";
 import { ensureNewYearPreload } from "./newYear/newYearPreload";
 import { applyNewYearCursors, clearNewYearCursors } from "./newYear/newYearCursors";
+import NewYearPerfToggle from "./newYear/NewYearPerfToggle";
 import {
   mountNewYearScreens,
   setNewYearMapInteractionsLocked,
@@ -350,8 +351,7 @@ import {
   applyPerformanceMode,
   isLowPerformanceMode,
   loadPerformanceMode,
-  savePerformanceMode,
-  startFrameBudgetWatch
+  savePerformanceMode
 } from "./config/performanceMode";
 import ExperimentalFeatureDialog from "./components/ExperimentalFeatureDialog";
 import {
@@ -681,14 +681,6 @@ export default function MapView() {
 
   useEffect(() => {
     applyPerformanceMode(performanceMode);
-    if (isLowPerformanceMode(performanceMode)) {
-      return undefined;
-    }
-
-    return startFrameBudgetWatch(() => {
-      setPerformanceMode(PERFORMANCE_MODES.LOW);
-      savePerformanceMode(PERFORMANCE_MODES.LOW);
-    });
   }, [performanceMode]);
   const [regionBoundsEnabled, setRegionBoundsVisible] = useState(false);
   const [regionCatalog, setRegionCatalog] = useState([]);
@@ -7520,6 +7512,9 @@ export default function MapView() {
       />
       </>
       )}
+      {newYearPresentationMode ? (
+        <NewYearPerfToggle onChange={handlePerformanceModeChange} />
+      ) : null}
       {!newYearPresentationMode && (
         <MapZoomControl map={mapReady ? map.current : null} />
       )}

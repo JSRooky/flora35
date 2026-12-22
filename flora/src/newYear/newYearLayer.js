@@ -1,6 +1,6 @@
 import mapboxgl from "mapbox-gl/dist/mapbox-gl-csp";
 import {
-  describePlaceNewYear,
+  getMeanCivilTwilightLongitudeSpan,
   getNewYearFrontLongitude,
   getNewYearPreviewDate,
   getNewYearPreviewEventYear,
@@ -9,11 +9,10 @@ import {
   isNewYearPlaceOnNightSide,
   NEW_YEAR_FRONT_NORTH_LATITUDE,
   NEW_YEAR_FRONT_SOUTH_LATITUDE,
-  NEW_YEAR_FRONT_WEST_LONGITUDE,
-  NEW_YEAR_PREVIEW_DURATION_MS
+  NEW_YEAR_FRONT_WEST_LONGITUDE
 } from "./newYearTime";
 import { filterPlacesForMapView, makePlacesFeatureCollection } from "./newYearPlaces";
-import { getNightMapClipPath } from "./newYearMapSplit";
+import { getNightMapClipPath, getNightMapMaskImage, getTwilightBlurPx } from "./newYearMapSplit";
 import {
   makeRegionsFeatureCollection,
   regionCelebrationOpacity,
@@ -28,7 +27,6 @@ import {
   cityFireworksScreenRect,
   screenRectsOverlap,
   cardFireworksOptions,
-  cityFireworksOptions,
   createFireworksShow,
   fireworksIntensityAt,
   pauseFireworksShow,
@@ -38,6 +36,13 @@ import {
 import { createNewYearPlayer } from "./newYearPlayer";
 import { fetchNewYearAsset, resolveNewYearMediaUrl } from "./newYearPreload";
 import { resolveNewYearCursor } from "./newYearCursors";
+import {
+  applyNewYearMobileDataset,
+  isNewYearMobileDevice,
+  mobileTreeFocusPoint,
+  mobileTreeFocusZoom,
+  mobileTreePanDelta
+} from "./newYearMobile";
 
 const PLACES_SOURCE_ID = "new-year-places";
 const REGIONS_SOURCE_ID = "new-year-regions";
@@ -78,6 +83,10 @@ function isLowPerformanceMode() {
   return document.documentElement?.dataset?.floraPerf === "low";
 }
 
+function isNewYearCoverOpen() {
+  return document.documentElement?.dataset?.floraNewYearCover === "open";
+}
+
 function nightMapOverscanPx() {
   return isLowPerformanceMode() ? NIGHT_MAP_OVERSCAN_LOW_PX : NIGHT_MAP_OVERSCAN_PX;
 }
@@ -104,57 +113,6 @@ function makeFrontFeatureCollection(date) {
         }
       }
     ]
-  };
-}
-
-function createLegendControl(previewMode) {
-  let container = null;
-
-  const appendLegendRow = (element, className, label) => {
-    const row = document.createElement("div");
-    row.className = "new-year-legend__row";
-    const swatch = document.createElement("span");
-    swatch.setAttribute("aria-hidden", "true");
-    swatch.className = `new-year-legend__swatch ${className}`;
-    const text = document.createElement("span");
-    text.textContent = label;
-    row.append(swatch, text);
-    element.appendChild(row);
-  };
-
-  return {
-    onAdd() {
-      container = document.createElement("div");
-      container.className = "mapboxgl-ctrl new-year-legend";
-      container.setAttribute("role", "status");
-      container.setAttribute("aria-label", "Новый год шагает по России");
-
-      const title = document.createElement("strong");
-      title.className = "new-year-legend__title";
-      title.textContent = "Новый год шагает по России";
-      container.appendChild(title);
-      appendLegendRow(container, "new-year-legend__swatch--before", "До Нового года");
-      appendLegendRow(container, "new-year-legend__swatch--after", "Новый год уже наступил");
-
-      const schedule = document.createElement("small");
-      schedule.className = "new-year-legend__schedule";
-      schedule.textContent = previewMode
-        ? `Тестовый проход по часовым поясам за ${
-            NEW_YEAR_PREVIEW_DURATION_MS / 60_000
-          } минут`
-        : "31 декабря, 00:01 — 1 января, 08:00 МСК";
-      container.appendChild(schedule);
-      return container;
-    },
-    onRemove() {
-      container?.remove();
-      container = null;
-    },
-    setVisible(visible) {
-      if (container) {
-        container.style.display = visible ? "" : "none";
-      }
-    }
   };
 }
 
@@ -589,18 +547,26 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     previewMode
       ? getNewYearPreviewDate(previewEventYear, Date.now() - previewStartedAt)
       : new Date();
-  const legendControl = createLegendControl(previewMode);
-  map.addControl(legendControl, "top-right");
-  const newYearPlayer = createNewYearPlayer({ onUserGesture: unlockNewYearAudio });
+  const mobileLayout = isNewYearMobileDevice();
+  applyNewYearMobileDataset(mobileLayout);
+  const newYearPlayer = createNewYearPlayer({
+    onUserGesture: unlockNewYearAudio,
+    mobile: mobileLayout
+  });
   map.getContainer().appendChild(newYearPlayer.element);
   let cachedMapRect = null;
+  let cachedPlayerRect = null;
   let lastPlayerNight = null;
   const refreshMapRect = () => {
     cachedMapRect = map.getContainer().getBoundingClientRect();
+    cachedPlayerRect = newYearPlayer.element.getBoundingClientRect();
   };
   refreshMapRect();
   const syncNewYearPlayerTheme = () => {
-    const playerRect = newYearPlayer.element.getBoundingClientRect();
+    const playerRect =
+      map.isMoving() && cachedPlayerRect
+        ? cachedPlayerRect
+        : newYearPlayer.element.getBoundingClientRect();
     const mapRect = cachedMapRect || map.getContainer().getBoundingClientRect();
     if (!playerRect.width || !mapRect.width) {
       return;
@@ -655,15 +621,45 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     }
 
     const frontLongitude = getNewYearFrontLongitude(date);
+    const nightCoversAll =
+      frontLongitude == null &&
+      hasNewYearFrontPassedLongitude(date, NEW_YEAR_FRONT_WEST_LONGITUDE);
+    const useSoftEdge = !isLowPerformanceMode() && frontLongitude != null;
+
+    if (useSoftEdge) {
+      const blurPx = getTwilightBlurPx(
+        map,
+        frontLongitude,
+        getMeanCivilTwilightLongitudeSpan(date)
+      );
+      const maskImage = getNightMapMaskImage(map, frontLongitude, blurPx);
+      nightMapContainer.style.clipPath = "none";
+      nightMapContainer.style.webkitClipPath = "none";
+      nightMapContainer.style.maskImage = maskImage === "empty" ? "none" : maskImage;
+      nightMapContainer.style.webkitMaskImage = maskImage === "empty" ? "none" : maskImage;
+      nightMapContainer.style.maskSize = "100% 100%";
+      nightMapContainer.style.webkitMaskSize = "100% 100%";
+      nightMapContainer.style.maskRepeat = "no-repeat";
+      nightMapContainer.style.webkitMaskRepeat = "no-repeat";
+      nightMapContainer.style.visibility =
+        maskImage === "empty" || maskImage === "none" ? "hidden" : "";
+      if (maskImage === "full") {
+        nightMapContainer.style.maskImage = "none";
+        nightMapContainer.style.webkitMaskImage = "none";
+      }
+      return;
+    }
+
     const clipPath = frontLongitude != null
       ? getNightMapClipPath(map, frontLongitude)
-      : hasNewYearFrontPassedLongitude(date, NEW_YEAR_FRONT_WEST_LONGITUDE)
+      : nightCoversAll
         ? "inset(0)"
         : EMPTY_CLIP_PATH;
     nightMapContainer.style.maskImage = "none";
     nightMapContainer.style.webkitMaskImage = "none";
     nightMapContainer.style.clipPath = clipPath;
     nightMapContainer.style.webkitClipPath = clipPath;
+    nightMapContainer.style.visibility = clipPath === EMPTY_CLIP_PATH ? "hidden" : "";
   };
 
   const nightMapPadding = () => {
@@ -764,6 +760,12 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     if (!nightMap || !nightMapShift) {
       return;
     }
+    if (nightMapContainer?.style.visibility === "hidden") {
+      updateNightMapClip();
+      if (nightMapContainer?.style.visibility === "hidden") {
+        return;
+      }
+    }
 
     if (nightFramePending) {
       updateNightMapClip();
@@ -808,7 +810,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   };
 
   const createNightMap = () => {
-    if (nightMap) {
+    if (nightMap || isNewYearCoverOpen()) {
       return;
     }
 
@@ -848,7 +850,10 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       refreshExpiredTiles: false,
       ...(isLowPerformanceMode()
         ? { pixelRatio: 1, maxTileCacheSize: 40 }
-        : { maxTileCacheSize: 80 })
+        : {
+            pixelRatio: Math.min(window.devicePixelRatio || 1, 1.25),
+            maxTileCacheSize: 80
+          })
     });
     nightMap = createdNightMap;
 
@@ -1355,6 +1360,9 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   let pinnedTreeId = null;
   let balloonTimer = null;
   let speciesPanel = null;
+  let treeFocusToken = 0;
+  let treeFocusMoveEnd = null;
+  let treeFocusTimer = null;
   let treePointerBound = false;
   let cityFireworks = null;
   let cityFireworksHost = null;
@@ -1453,39 +1461,6 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     return { show, timer, fadeTimer };
   };
 
-  const playCityFireworks = (feature) => {
-    const place = placesData.places[feature?.id];
-    if (!place || !describePlaceNewYear(getCurrentDate(), place.timeZone).arrived) {
-      return;
-    }
-
-    stopCityFireworks();
-    const host = document.createElement("div");
-    host.className = "new-year-city-fireworks";
-    map.getContainer().appendChild(host);
-    cityFireworksHost = host;
-    cityFireworksFeature = feature;
-    placeCityFireworks();
-    const launched = playFireworksShow(host, cityFireworksOptions(), () => {
-      if (cityFireworksHost === host) {
-        cityFireworks = null;
-        cityFireworksHost = null;
-        cityFireworksFeature = null;
-        cityFireworksTimer = null;
-        cityFireworksFadeTimer = null;
-        clearFireworksTreeCovers();
-      }
-    });
-    cityFireworks = launched.show;
-    cityFireworksTimer = launched.timer;
-    cityFireworksFadeTimer = launched.fadeTimer;
-    if (!launched.show) {
-      cityFireworksHost = null;
-      cityFireworksFeature = null;
-      clearFireworksTreeCovers();
-    }
-  };
-
   const playCardFireworks = (popup) => {
     const popupElement = popup?.getElement();
     if (!popupElement) {
@@ -1510,7 +1485,20 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     cardFireworksFadeTimer = launched.fadeTimer;
   };
 
+  const clearTreeFocusWait = () => {
+    if (treeFocusMoveEnd) {
+      map.off("moveend", treeFocusMoveEnd);
+      treeFocusMoveEnd = null;
+    }
+    if (treeFocusTimer != null) {
+      window.clearTimeout(treeFocusTimer);
+      treeFocusTimer = null;
+    }
+  };
+
   const closeTreeBalloon = () => {
+    treeFocusToken += 1;
+    clearTreeFocusWait();
     stopCardFireworks();
     stopCityFireworks();
     treeBalloon?.popup.remove();
@@ -1518,6 +1506,11 @@ export function addNewYearLayer(map, isMapActive = () => true) {
 
   const placeSpeciesPanel = () => {
     if (!speciesPanel) {
+      return;
+    }
+    if (mobileLayout) {
+      speciesPanel.element.style.top = "0";
+      speciesPanel.element.style.maxHeight = "100%";
       return;
     }
     const menu = document.querySelector(".module-menu");
@@ -1536,19 +1529,17 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     speciesPanel.open();
   };
 
-  const openTreeBalloon = (feature) => {
+  const revealTreeBalloon = (feature) => {
     const place = placesData.places[feature?.id];
     if (!place || !treeLayerVisible) {
       return;
     }
     if (treeBalloon?.featureId === feature.id && treeBalloon.popup.isOpen()) {
       treeBalloon.update(getCurrentDate());
-      playCityFireworks(feature);
       return;
     }
 
     closeTreeBalloon();
-    playCityFireworks(feature);
     const content = createTreeBalloonContent({
       placeName: russianPlaceName(place.name),
       onOpenSpecies: openSpeciesPanel
@@ -1580,8 +1571,13 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       if (content.element.classList.contains("new-year-tree-balloon--theme-ready")) {
         popupElement?.classList.add("new-year-tree-popup--theme-ready");
       }
-      if (arrived === false && nextArrived) {
+      if (nextArrived && arrived !== true) {
         playCardFireworks(popup);
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => {
+            cardFireworks?.updateSize();
+          });
+        }
       }
       arrived = nextArrived;
     };
@@ -1615,6 +1611,94 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       }
       treeBalloon.update(getCurrentDate());
     }, 1000);
+  };
+
+  const mobileFocusInsets = () => {
+    const playerRect = newYearPlayer.element.getBoundingClientRect();
+    const mapRect = cachedMapRect || map.getContainer().getBoundingClientRect();
+    return {
+      topInset: 16,
+      bottomInset: Math.max(24, Math.round(mapRect.bottom - playerRect.top + 10))
+    };
+  };
+
+  const focusTreeForMobileCard = (feature, onReady) => {
+    const canvas = map.getCanvas();
+    const iconScale = Number(feature.properties?.iconScale);
+    const treeHeight = treePopupOffset(
+      Number.isFinite(iconScale) && iconScale > 0 ? iconScale : 1,
+      Boolean(feature.properties?.small),
+      true
+    );
+    const insets = mobileFocusInsets();
+    const target = mobileTreeFocusPoint({
+      width: canvas.clientWidth,
+      height: canvas.clientHeight,
+      cardHeight: 320,
+      treeHeight,
+      ...insets
+    });
+    const lngLat = feature.geometry.coordinates;
+    const current = map.project(lngLat);
+    const delta = mobileTreePanDelta(current, target);
+    const nextZoom = mobileTreeFocusZoom({
+      latitude: lngLat[1],
+      targetY: target.y,
+      height: canvas.clientHeight,
+      currentZoom: map.getZoom(),
+      maxZoom: map.getMaxZoom()
+    });
+    const token = ++treeFocusToken;
+    clearTreeFocusWait();
+
+    const finish = () => {
+      if (token !== treeFocusToken || disposed) {
+        return;
+      }
+      clearTreeFocusWait();
+      onReady();
+    };
+
+    if (Math.hypot(delta[0], delta[1]) < 6 && Math.abs(nextZoom - map.getZoom()) < 0.01) {
+      finish();
+      return;
+    }
+
+    treeFocusMoveEnd = finish;
+    map.once("moveend", treeFocusMoveEnd);
+    treeFocusTimer = window.setTimeout(() => {
+      if (!map.isMoving()) {
+        finish();
+      }
+    }, 640);
+    map.easeTo({
+      center: lngLat,
+      zoom: nextZoom,
+      offset: [target.x - canvas.clientWidth / 2, target.y - canvas.clientHeight / 2],
+      duration: 520
+    });
+  };
+
+  const openTreeBalloon = (feature) => {
+    const place = placesData.places[feature?.id];
+    if (!place || !treeLayerVisible) {
+      return;
+    }
+    if (!mobileLayout) {
+      revealTreeBalloon(feature);
+      return;
+    }
+    if (treeBalloon?.featureId === feature.id && treeBalloon.popup.isOpen()) {
+      revealTreeBalloon(feature);
+      return;
+    }
+
+    closeTreeBalloon();
+    pinnedTreeId = feature.id;
+    showTreeHover(feature);
+    focusTreeForMobileCard(feature, () => {
+      revealTreeBalloon(feature);
+    });
   };
 
   const handleTreeMarkerClick = (event) => {
@@ -1823,6 +1907,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     if (activeEventCamera && event.originalEvent) {
       cameraChangedByUser = true;
     }
+    cachedPlayerRect = newYearPlayer.element.getBoundingClientRect();
     setMapMoving(true);
   };
   const handleMapCameraChange = (forceSnap = false) => {
@@ -1857,8 +1942,10 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     positionHoverMarkers();
     placeCityFireworks();
     positionFireworksTreeCovers();
-    cityFireworks?.updateSize();
-    cardFireworks?.updateSize();
+    if (forceSnap) {
+      cityFireworks?.updateSize();
+      cardFireworks?.updateSize();
+    }
     synchronizeNightMap(forceSnap);
     syncNewYearPlayerTheme();
     if (forceSnap && treeLayerVisible) {
@@ -1895,7 +1982,6 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     lastUpdateMinute = Math.floor(date.getTime() / 60_000);
     lastUpdateSecond = Math.floor(date.getTime() / 1_000);
     const visible = isNewYearLayerActive(currentDate);
-    legendControl.setVisible(visible);
     newYearPlayer.setVisible(visible);
     if (visible) {
       syncNewYearPlayerTheme();
@@ -2010,6 +2096,42 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   });
 
   update();
+  const coverObserver =
+    typeof MutationObserver === "function"
+      ? new MutationObserver(() => {
+          if (!disposed && !isNewYearCoverOpen()) {
+            update();
+          }
+        })
+      : null;
+  coverObserver?.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-flora-new-year-cover"]
+  });
+  const perfObserver =
+    typeof MutationObserver === "function"
+      ? new MutationObserver(() => {
+          if (disposed) {
+            return;
+          }
+          const pinnedFeature =
+            pinnedTreeId == null
+              ? null
+              : allPlaces.features.find((feature) => feature.id === pinnedTreeId);
+          removeTreeHover();
+          if (pinnedFeature) {
+            showTreeHover(pinnedFeature);
+          }
+          if (nightMap) {
+            destroyNightMap();
+            createNightMap();
+          }
+        })
+      : null;
+  perfObserver?.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-flora-perf"]
+  });
   const timer = window.setInterval(() => {
     const date = getCurrentDate();
     const minute = Math.floor(date.getTime() / 60_000);
@@ -2027,6 +2149,8 @@ export function addNewYearLayer(map, isMapActive = () => true) {
 
   return () => {
     disposed = true;
+    coverObserver?.disconnect();
+    perfObserver?.disconnect();
     window.clearInterval(timer);
     if (hoverMoveFrame) {
       window.cancelAnimationFrame(hoverMoveFrame);
@@ -2060,7 +2184,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     map.getCanvas().style.cursor = "";
     document.removeEventListener("pointerdown", unlockNewYearAudio, true);
     newYearPlayer.destroy();
-    map.removeControl(legendControl);
+    applyNewYearMobileDataset(false);
     removeLayerIfExists(map, SMALL_TREE_LAYER_ID);
     removeLayerIfExists(map, TREE_LAYER_ID);
     removeLayerIfExists(map, REGIONS_FILL_LAYER_ID);

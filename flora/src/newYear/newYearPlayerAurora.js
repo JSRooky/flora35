@@ -52,7 +52,10 @@ export function glowColor(bands, night = false, time = 0) {
 }
 
 function prefersReducedMotion() {
-  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+  return Boolean(
+    window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ||
+      document.documentElement?.dataset?.floraPerf === "low"
+  );
 }
 
 export function createNewYearPlayerAurora({ audio } = {}) {
@@ -72,6 +75,10 @@ export function createNewYearPlayerAurora({ audio } = {}) {
   let smoothBass = 0;
   let smoothMid = 0;
   let smoothTreble = 0;
+  let lastPaintAt = 0;
+  let lastGradient = "";
+  let lastOpacity = "";
+  let lastTransform = "";
 
   const ensureGraph = () => {
     if (graphReady || !audio) {
@@ -109,9 +116,12 @@ export function createNewYearPlayerAurora({ audio } = {}) {
     return { bass: pulse, mid: pulse * 0.75, treble: pulse * 0.55, overall: pulse };
   };
 
-  const paintFrame = () => {
+  const paintFrame = (now = performance.now()) => {
     if (!playing) {
-      glow.style.opacity = "0";
+      if (lastOpacity !== "0") {
+        glow.style.opacity = "0";
+        lastOpacity = "0";
+      }
       return;
     }
 
@@ -123,13 +133,29 @@ export function createNewYearPlayerAurora({ audio } = {}) {
     smoothTreble += (bands.treble - smoothTreble) * 0.22;
 
     const brightness = glowBrightness(smoothEnergy, volume);
-    glow.style.opacity = String(brightness);
-    glow.style.background = glowColor(
+    const opacity = brightness.toFixed(3);
+    if (opacity !== lastOpacity) {
+      glow.style.opacity = opacity;
+      lastOpacity = opacity;
+    }
+
+    // Градиент с filter: blur дороже пересчитывать каждый кадр, поэтому цвет
+    // обновляем реже, а яркость оставляем отзывчивой.
+    const gradient = glowColor(
       { bass: smoothBass, mid: smoothMid, treble: smoothTreble },
       night,
-      performance.now()
+      Math.floor(now / 90) * 90
     );
-    glow.style.transform = `translateX(-50%) scale(${1 + smoothBass * 0.16})`;
+    if (gradient !== lastGradient) {
+      glow.style.background = gradient;
+      lastGradient = gradient;
+    }
+
+    const transform = `translateX(-50%) scale(${(1 + smoothBass * 0.16).toFixed(3)})`;
+    if (transform !== lastTransform) {
+      glow.style.transform = transform;
+      lastTransform = transform;
+    }
   };
 
   const stopLoop = () => {
@@ -139,13 +165,20 @@ export function createNewYearPlayerAurora({ audio } = {}) {
     }
   };
 
-  const tick = () => {
+  const tick = (now) => {
     frameId = 0;
     if (destroyed || !playing) {
-      paintFrame();
+      paintFrame(now);
       return;
     }
-    paintFrame();
+    if (typeof document !== "undefined" && document.hidden) {
+      frameId = window.requestAnimationFrame(tick);
+      return;
+    }
+    if (now - lastPaintAt >= 32) {
+      lastPaintAt = now;
+      paintFrame(now);
+    }
     if (!prefersReducedMotion()) {
       frameId = window.requestAnimationFrame(tick);
     }

@@ -1,9 +1,11 @@
 import {
+  isDeferredNewYearAsset,
   missingPreloadUrls,
   newYearAssetUrl,
   newYearPreloadManifestUrl,
   newYearPreloadWorkerRegistration,
-  preloadProgress
+  preloadProgress,
+  splitNewYearPreloadUrls
 } from "./newYearPreload";
 import {
   NEW_YEAR_WELCOME_STORAGE_KEY,
@@ -47,6 +49,23 @@ describe("New Year preload", () => {
       url: "/flora35/new-year-preload-sw.js",
       scope: "/flora35/"
     });
+    expect(isDeferredNewYearAsset("/flora35/images/new_year_trees/pinus-sylvestris.jpg")).toBe(true);
+    expect(isDeferredNewYearAsset("/flora35/audio/new-year/track.mp3")).toBe(true);
+    expect(isDeferredNewYearAsset("/flora35/audio/new-year/playlist.json")).toBe(false);
+    expect(isDeferredNewYearAsset("/flora35/images/new-year-tree-color.svg")).toBe(false);
+    expect(
+      splitNewYearPreloadUrls([
+        "/flora35/images/new-year-tree-color.svg",
+        "/flora35/images/new_year_trees/pinus-sylvestris.jpg",
+        "/flora35/audio/new-year/track.mp3"
+      ])
+    ).toEqual({
+      critical: ["/flora35/images/new-year-tree-color.svg"],
+      deferred: [
+        "/flora35/images/new_year_trees/pinus-sylvestris.jpg",
+        "/flora35/audio/new-year/track.mp3"
+      ]
+    });
   });
 
   test("shows the welcome screen until the first visit continues", async () => {
@@ -69,7 +88,9 @@ describe("New Year preload", () => {
     expect(shouldShowNewYearWelcome({ forceEveryVisit: true })).toBe(true);
     expect(document.querySelector(".new-year-welcome-backdrop").hidden).toBe(true);
     expect(document.documentElement.dataset.floraNewYearWelcome).toBeUndefined();
+    expect(document.documentElement.dataset.floraNewYearCover).toBe("open");
     screens.close();
+    expect(document.documentElement.dataset.floraNewYearCover).toBeUndefined();
   });
 
   test("shows welcome again on every visit in splash test mode", () => {
@@ -105,6 +126,9 @@ describe("New Year preload", () => {
     const splash = mountNewYearSplash(document.body);
     splash.update({ ratio: 0.4, phase: "download", label: "Загружаем новогодние файлы" });
 
+    expect(document.querySelector(".new-year-screen--load .new-year-screen__background").getAttribute("src")).toContain(
+      "images/new_year_screens/load/background.png"
+    );
     const bar = document.querySelector(".new-year-splash__bar");
     expect(document.getElementById("screen-load").hidden).toBe(false);
     expect(document.querySelector(".screen-load__label").textContent).toBe("Загружаем карту...");

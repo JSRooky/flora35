@@ -32,6 +32,8 @@
 :root[data-flora-new-year-cursors="on"] .new-year-tree-balloon__more,
 :root[data-flora-new-year-cursors="on"] .new-year-trees-panel__close,
 :root[data-flora-new-year-cursors="on"] .new-year-trees-panel__more,
+:root[data-flora-new-year-cursors="on"] .new-year-perf-toggle,
+:root[data-flora-new-year-cursors="on"] .new-year-perf-dialog__actions button,
 :root[data-flora-new-year-cursors="on"] .mapboxgl-canvas-container.mapboxgl-interactive.mapboxgl-track-pointer,
 :root[data-flora-new-year-cursors="on"] .mapboxgl-canvas[style*="pointer"] {
   cursor: var(--flora-ny-cursor-pointer);

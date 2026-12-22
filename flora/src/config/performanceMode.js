@@ -14,7 +14,7 @@ export const PERFORMANCE_MODES = {
   LOW: "low"
 };
 
-export const PERFORMANCE_MODE_STORAGE_KEY = "flora35-performance-mode";
+export const PERFORMANCE_MODE_STORAGE_KEY = "flora35-performance-mode-v2";
 
 export const PERFORMANCE_MODE_OPTIONS = [
   {

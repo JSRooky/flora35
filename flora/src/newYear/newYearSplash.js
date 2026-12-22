@@ -11,6 +11,18 @@ export { setNewYearMapInteractionsLocked } from "./newYearMapLock";
 export { newYearSnowflakeAssetUrl } from "./newYearWelcomeBackdrop";
 
 export const NEW_YEAR_WELCOME_STORAGE_KEY = "flora-new-year-welcome-v1";
+export const NEW_YEAR_COVER_DATASET = "floraNewYearCover";
+
+function setNewYearCoverOpen(open) {
+  if (typeof document === "undefined" || !document.documentElement) {
+    return;
+  }
+  if (open) {
+    document.documentElement.dataset[NEW_YEAR_COVER_DATASET] = "open";
+  } else {
+    delete document.documentElement.dataset[NEW_YEAR_COVER_DATASET];
+  }
+}
 
 function publicBase(publicUrl = process.env.PUBLIC_URL || "") {
   return publicUrl.endsWith("/") ? publicUrl.slice(0, -1) : publicUrl;
@@ -55,13 +67,26 @@ export function shouldShowNewYearWelcome({
   return forceEveryVisit || !hasSeenNewYearWelcome();
 }
 
-function screenImage(screen, file, className, publicUrl) {
+function screenImage(screen, file, className, publicUrl, { lazy = false } = {}) {
   const image = document.createElement("img");
   image.className = className;
-  image.src = newYearScreenAssetUrl(screen, file, publicUrl);
+  const src = newYearScreenAssetUrl(screen, file, publicUrl);
+  if (lazy) {
+    image.dataset.src = src;
+  } else {
+    image.src = src;
+  }
   image.alt = "";
   image.draggable = false;
   return image;
+}
+
+function revealLazyScreenImages(root) {
+  root?.querySelectorAll?.("img[data-src]").forEach((image) => {
+    if (!image.getAttribute("src")) {
+      image.src = image.dataset.src;
+    }
+  });
 }
 
 function brandMark() {
@@ -148,14 +173,18 @@ function createLoadScreen(publicUrl) {
   bar.setAttribute("aria-valuemax", "100");
   bar.setAttribute("aria-valuenow", "0");
 
-  bar.appendChild(screenImage("load", "progress_empty.png", "screen-load__track", publicUrl));
+  bar.appendChild(
+    screenImage("load", "progress_empty.png", "screen-load__track", publicUrl, { lazy: true })
+  );
 
   const fillClip = document.createElement("div");
   fillClip.className = "screen-load__fill-clip new-year-splash__fill";
-  const fill = screenImage("load", "progress_fill.png", "screen-load__fill", publicUrl);
+  const fill = screenImage("load", "progress_fill.png", "screen-load__fill", publicUrl, { lazy: true });
   fillClip.appendChild(fill);
   bar.appendChild(fillClip);
-  bar.appendChild(screenImage("load", "progress_star.png", "screen-load__star", publicUrl));
+  bar.appendChild(
+    screenImage("load", "progress_star.png", "screen-load__star", publicUrl, { lazy: true })
+  );
 
   const percent = document.createElement("p");
   percent.className = "screen-load__percent new-year-splash__percent";
@@ -164,14 +193,14 @@ function createLoadScreen(publicUrl) {
   progress.append(bar, percent);
   copy.append(
     brandMark(),
-    screenImage("load", "snowflake_divider.png", "new-year-screen__divider", publicUrl),
+    screenImage("load", "snowflake_divider.png", "new-year-screen__divider", publicUrl, { lazy: true }),
     title,
     label,
     progress
   );
 
   stage.append(
-    screenImage("load", "background.png", "new-year-screen__background", publicUrl),
+    screenImage("load", "background.png", "new-year-screen__background", publicUrl, { lazy: true }),
     copy
   );
   screen.appendChild(stage);
@@ -229,6 +258,7 @@ export function mountNewYearScreens({
   load.screen.hidden = true;
   host.append(backdrop, welcome.screen, load.screen);
   root.appendChild(host);
+  setNewYearCoverOpen(true);
 
   const update = (progress = {}) => {
     const ratio = Number.isFinite(progress.ratio) ? progress.ratio : 0;
@@ -262,6 +292,7 @@ export function mountNewYearScreens({
       hideWelcomeSnowBackdrop(backdrop);
     },
     showLoad() {
+      revealLazyScreenImages(load.screen);
       welcome.screen.hidden = true;
       load.screen.hidden = false;
     },
@@ -272,6 +303,7 @@ export function mountNewYearScreens({
       welcomeResolve?.();
       welcomeResolve = null;
       host.remove();
+      setNewYearCoverOpen(false);
     }
   };
 }
