@@ -99,7 +99,7 @@ export function createNewYearPlayer({
   let destroyed = false;
   let index = 0;
   let expanded = false;
-  let volume = 0.1;
+  let volume = mobile ? 1 : 0.1;
   let visible = true;
   let night = false;
   let shuffle = initialShuffle !== false;
@@ -429,6 +429,13 @@ export function createNewYearPlayer({
   toggle.addEventListener("click", () => {
     onUserGesture?.();
     expanded = true;
+    if (audio.paused || audio.ended) {
+      if (!audio.getAttribute("src")) {
+        loadCurrent();
+      }
+      playCurrent();
+      return;
+    }
     paint();
   });
 

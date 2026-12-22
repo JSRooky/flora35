@@ -224,6 +224,23 @@ export function hasNewYearFrontPassedLongitude(date, longitude) {
   return longitude >= front;
 }
 
+/**
+ * В реальном времени граница дня и ночи сдвигается раз в минуту.
+ * В ускоренном превью слой обновляется каждую секунду, пока граница едет.
+ */
+export function shouldRefreshNewYearLayer({
+  previewMode,
+  frontIsMoving,
+  minuteChanged,
+  secondChanged,
+  visibilityChanged
+}) {
+  if (visibilityChanged || minuteChanged) {
+    return true;
+  }
+  return Boolean(previewMode && frontIsMoving && secondChanged);
+}
+
 /** Точка на ночной стороне карты: восточнее линии сумерек или уже после прохода по России. */
 export function isNewYearPlaceOnNightSide(date, longitude) {
   if (getNewYearFrontLongitude(date) != null) {

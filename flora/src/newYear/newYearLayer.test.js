@@ -9,7 +9,8 @@ import {
   hasCelebratedNewYear,
   isNewYearLayerActive,
   isNewYearPlaceOnNightSide,
-  NEW_YEAR_PREVIEW_DURATION_MS
+  NEW_YEAR_PREVIEW_DURATION_MS,
+  shouldRefreshNewYearLayer
 } from "./newYearTime";
 import placesData from "./newYearPlaces.json";
 import { russianPlaceName } from "./newYearPlaceNames";
@@ -21,6 +22,36 @@ import {
 import { getNightMapClipPath, getNightMapMaskImage, getTwilightBlurPx } from "./newYearMapSplit";
 
 describe("New Year map layer schedule", () => {
+  test("moves the real-time boundary once a minute and keeps preview updates every second", () => {
+    expect(
+      shouldRefreshNewYearLayer({
+        previewMode: false,
+        frontIsMoving: true,
+        minuteChanged: false,
+        secondChanged: true,
+        visibilityChanged: false
+      })
+    ).toBe(false);
+    expect(
+      shouldRefreshNewYearLayer({
+        previewMode: false,
+        frontIsMoving: true,
+        minuteChanged: true,
+        secondChanged: true,
+        visibilityChanged: false
+      })
+    ).toBe(true);
+    expect(
+      shouldRefreshNewYearLayer({
+        previewMode: true,
+        frontIsMoving: true,
+        minuteChanged: false,
+        secondChanged: true,
+        visibilityChanged: false
+      })
+    ).toBe(true);
+  });
+
   test("turns on at 00:01 and turns off at 08:00 Moscow time", () => {
     expect(isNewYearLayerActive(new Date("2026-12-30T21:00:00Z"))).toBe(false);
     expect(isNewYearLayerActive(new Date("2026-12-30T21:01:00Z"))).toBe(true);

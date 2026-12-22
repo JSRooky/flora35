@@ -30,12 +30,13 @@ describe("New Year player", () => {
     expect(shuffledTrackOrder(4, () => 0)).toEqual([1, 2, 3, 0]);
   });
 
-  test("starts collapsed and opens the controls without playing", () => {
+  test("starts collapsed and begins playback when the listen button is pressed", () => {
     const player = createNewYearPlayer({ publicUrl: "/flora35", tracks: TRACKS, shuffle: false });
     document.body.appendChild(player.element);
     const toggle = player.element.querySelector(".new-year-player__toggle");
     const panel = player.element.querySelector(".new-year-player__panel");
     const audio = player.element.querySelector("audio");
+    const play = jest.spyOn(audio, "play").mockImplementation(() => Promise.resolve());
 
     expect(toggle.textContent).toBe("Слушать Новый год");
     expect(player.element.querySelector(".new-year-player__glow")).not.toBeNull();
@@ -49,7 +50,7 @@ describe("New Year player", () => {
 
     toggle.click();
     expect(panel.hidden).toBe(false);
-    expect(audio.paused).toBe(true);
+    expect(play).toHaveBeenCalled();
     expect(audio.getAttribute("src")).toBe(
       "/flora35/audio/new-year/%D0%A1%D0%BD%D0%B5%D0%B3%20%D0%9D%D0%B0%D0%B4%20%D0%9B%D0%B5%D0%BD%D0%B8%D0%BD%D0%B3%D1%80%D0%B0%D0%B4%D0%BE%D0%BC.mp3"
     );
@@ -104,6 +105,7 @@ describe("New Year player", () => {
 
     expect(player.element.classList.contains("new-year-player--mobile")).toBe(true);
     expect(player.element.querySelector(".new-year-player__toggle-icon")).not.toBeNull();
+    expect(player.element.querySelector("audio").volume).toBeCloseTo(1);
 
     player.element.querySelector(".new-year-player__toggle").click();
     expect(player.element.querySelector("[aria-label='Предыдущая композиция']")).not.toBeNull();

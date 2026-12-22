@@ -7,6 +7,7 @@ import {
   hasNewYearFrontPassedLongitude,
   isNewYearLayerActive,
   isNewYearPlaceOnNightSide,
+  shouldRefreshNewYearLayer,
   NEW_YEAR_FRONT_NORTH_LATITUDE,
   NEW_YEAR_FRONT_SOUTH_LATITUDE,
   NEW_YEAR_FRONT_WEST_LONGITUDE
@@ -575,7 +576,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       playerRect.left - mapRect.left + playerRect.width / 2,
       playerRect.top - mapRect.top + playerRect.height / 2
     ]);
-    const night = isNewYearPlaceOnNightSide(getCurrentDate(), point.lng);
+    const night = isNewYearPlaceOnNightSide(currentDate, point.lng);
     if (night === lastPlayerNight) {
       return;
     }
@@ -2136,12 +2137,14 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     const date = getCurrentDate();
     const minute = Math.floor(date.getTime() / 60_000);
     const second = Math.floor(date.getTime() / 1_000);
-    // Пока граница сумерек едет, слой обновляется каждую секунду, иначе раз в минуту.
-    const frontIsMoving = getNewYearFrontLongitude(date) !== null;
     if (
-      minute !== lastUpdateMinute ||
-      (frontIsMoving && second !== lastUpdateSecond) ||
-      isNewYearLayerActive(date) !== wasVisible
+      shouldRefreshNewYearLayer({
+        previewMode,
+        frontIsMoving: getNewYearFrontLongitude(date) !== null,
+        minuteChanged: minute !== lastUpdateMinute,
+        secondChanged: second !== lastUpdateSecond,
+        visibilityChanged: isNewYearLayerActive(date) !== wasVisible
+      })
     ) {
       update(date);
     }
