@@ -1,4 +1,5 @@
 import mapboxgl from "mapbox-gl";
+import { resolveNewYearCursor } from "../newYear/newYearCursors";
 import { bbox, booleanPointInPolygon, point } from "@turf/turf";
 import {
   formatPropertyValue,
@@ -278,7 +279,7 @@ let mapPinSvgTemplatePromise = null;
 
 /** Применяет курсор карты с учётом принудительного override (см. setMapCursorOverride). */
 export function applyMapCursor(map, cursor) {
-  map.getCanvas().style.cursor = mapCursorOverride ?? cursor;
+  map.getCanvas().style.cursor = resolveNewYearCursor(mapCursorOverride ?? cursor);
 }
 
 /** Принудительный курсор карты (например, crosshair при указании места находки). */
@@ -1439,7 +1440,7 @@ function attachLocationsInteractions(map) {
 
   const clusterEnter = (event) => {
     if (!mapCursorOverride) {
-      map.getCanvas().style.cursor = "pointer";
+      map.getCanvas().style.cursor = resolveNewYearCursor("pointer");
     }
 
     showClusterRegnumHover(map, event, {
@@ -1470,7 +1471,7 @@ function attachLocationsInteractions(map) {
 
   const pointEnter = (event) => {
     if (!mapCursorOverride) {
-      map.getCanvas().style.cursor = "pointer";
+      map.getCanvas().style.cursor = resolveNewYearCursor("pointer");
     }
 
     if (!isHoverTooltipsEnabled()) {

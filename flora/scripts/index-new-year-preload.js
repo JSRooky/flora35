@@ -85,6 +85,15 @@ function listNewYearPreloadAssets(root = publicDir) {
     });
   }
 
+  const cursorDir = path.join(root, "images/new_year_cursors");
+  if (fs.existsSync(cursorDir)) {
+    fs.readdirSync(cursorDir).forEach((file) => {
+      if (/\.png$/i.test(file)) {
+        assets.push(`images/new_year_cursors/${file}`);
+      }
+    });
+  }
+
   const markdownFile = path.join(root, "docs/new-year-trees.md");
   if (fs.existsSync(markdownFile)) {
     treeImagePaths(fs.readFileSync(markdownFile, "utf8")).forEach((file) => {

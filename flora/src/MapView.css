@@ -156,14 +156,46 @@
   --ny-player-track: #e4d3b0;
   --ny-player-thumb: #f7f1e4;
   position: absolute;
-  left: 16px;
+  left: 50%;
   bottom: 28px;
-  z-index: 8;
+  z-index: 9;
   width: max-content;
   max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
   color: var(--ny-player-ink);
   font-family: "Segoe UI", Arial, sans-serif;
   pointer-events: auto;
+  overflow: visible;
+}
+
+.new-year-player__glow {
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  z-index: 0;
+  width: 118%;
+  height: 46px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(24px);
+  transform: translateX(-50%);
+  background: linear-gradient(105deg, #3ddeb0, #4ec4ff, #8b7cff, #e07ad6, #f0c36a, #3ddeb0);
+}
+
+.new-year-player--open .new-year-player__glow {
+  bottom: -24px;
+  height: 64px;
+}
+
+.new-year-player--night .new-year-player__glow {
+  filter: blur(26px);
+}
+
+.new-year-player__toggle,
+.new-year-player__panel {
+  position: relative;
+  z-index: 1;
 }
 
 .new-year-player--night {
@@ -330,6 +362,7 @@
 }
 
 .new-year-player__play {
+  position: relative;
   width: 26px;
   height: 26px;
 }
@@ -341,12 +374,16 @@
 }
 
 .new-year-player__play .new-year-player__glyph {
+  position: absolute;
+  inset: 0;
   width: 26px;
   height: 26px;
+  margin: auto;
 }
 
 .new-year-player__glyph--pause,
-.new-year-player--playing .new-year-player__glyph--play {
+.new-year-player--playing .new-year-player__glyph--play,
+.new-year-player--night .new-year-player__glyph--dark.new-year-player__glyph--pause {
   display: none;
 }
 
@@ -657,7 +694,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 2;
+  z-index: 8;
   pointer-events: none;
 }
 
@@ -863,6 +900,10 @@
   z-index: 7;
   width: 240px;
   height: 220px;
+}
+
+.new-year-tree-marker--cover .new-year-tree-marker__scaler {
+  pointer-events: none;
 }
 
 .new-year-card-fireworks {
@@ -1148,11 +1189,6 @@
 .new-year-tree-balloon__more:hover,
 .new-year-tree-balloon__more:focus-visible {
   filter: brightness(1.08);
-}
-
-.new-year-tree-balloon__more-arrow {
-  font-size: 13px;
-  line-height: 1;
 }
 
 .new-year-tree-balloon__more span {

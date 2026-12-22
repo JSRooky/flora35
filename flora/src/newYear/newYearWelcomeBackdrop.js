@@ -62,11 +62,15 @@ export function createWelcomeSnowBackdrop(publicUrl = process.env.PUBLIC_URL || 
 
   BACKDROP_FLAKES.slice(0, count).forEach((flake) => {
     const image = document.createElement("img");
+    const cycle = ((-flake.delay % flake.duration) + flake.duration) % flake.duration;
+    const progress = cycle / flake.duration;
+    const startTop = -18 + progress * 126;
     image.className = "new-year-welcome-backdrop__flake";
     image.src = newYearSnowflakeAssetUrl(SNOWFLAKE_FILES[flake.file % SNOWFLAKE_FILES.length], publicUrl);
     image.alt = "";
     image.draggable = false;
     image.style.setProperty("--ny-welcome-snow-x", `${flake.x}%`);
+    image.style.setProperty("--ny-welcome-snow-top", `${startTop}%`);
     image.style.setProperty("--ny-welcome-snow-size", `${flake.size}px`);
     image.style.setProperty("--ny-welcome-snow-delay", `${flake.delay}s`);
     image.style.setProperty("--ny-welcome-snow-duration", `${flake.duration}s`);

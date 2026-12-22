@@ -26,6 +26,9 @@ describe("New Year preload", () => {
     expect(newYearAssetUrl("audio/fireworks/explosion0.mp3", "/flora35")).toBe(
       "/flora35/audio/fireworks/explosion0.mp3"
     );
+    expect(newYearAssetUrl("images/new_year_cursors/default.png", "/flora35")).toBe(
+      "/flora35/images/new_year_cursors/default.png"
+    );
     expect(newYearScreenAssetUrl("welcome", "background.png", "/flora35")).toBe(
       "/flora35/images/new_year_screens/welcome/background.png?v=9"
     );

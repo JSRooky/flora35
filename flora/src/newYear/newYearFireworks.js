@@ -142,6 +142,28 @@ export function createFireworksShow(container, options = CITY_FIREWORKS_OPTIONS)
   }
 }
 
+export function cityFireworksScreenRect(point) {
+  const left = point.x - CITY_FIREWORKS_WIDTH / 2;
+  const top = point.y - CITY_FIREWORKS_LAUNCH_ABOVE_PX - CITY_FIREWORKS_HEIGHT;
+  return {
+    left,
+    top,
+    right: left + CITY_FIREWORKS_WIDTH,
+    bottom: top + CITY_FIREWORKS_HEIGHT
+  };
+}
+
+export function screenRectsOverlap(a, b) {
+  return Boolean(
+    a &&
+      b &&
+      a.left < b.right &&
+      a.right > b.left &&
+      a.top < b.bottom &&
+      a.bottom > b.top
+  );
+}
+
 export function cityFireworksOptions() {
   return CITY_FIREWORKS_OPTIONS;
 }

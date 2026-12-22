@@ -36,8 +36,11 @@ describe("New Year player", () => {
     const audio = player.element.querySelector("audio");
 
     expect(toggle.textContent).toBe("Слушать Новый год");
+    expect(player.element.querySelector(".new-year-player__glow")).not.toBeNull();
     expect(panel.hidden).toBe(true);
     expect(audio.paused).toBe(true);
+    expect(audio.volume).toBeCloseTo(0.1);
+    expect(player.element.querySelector("[aria-label='Громкость']").value).toBe("10");
     expect(player.element.querySelector(".new-year-player__title").textContent).toBe(
       "Снег Над Ленинградом"
     );

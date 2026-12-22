@@ -1,4 +1,5 @@
 import { fetchNewYearAsset, resolveNewYearMediaUrl } from "./newYearPreload";
+import { createNewYearPlayerAurora } from "./newYearPlayerAurora";
 import { createNewYearSnowfall } from "./newYearSnow";
 
 export const NEW_YEAR_AUDIO_DIR = "audio/new-year";
@@ -84,7 +85,7 @@ export function createNewYearPlayer({
   let destroyed = false;
   let index = 0;
   let expanded = false;
-  let volume = 0.6;
+  let volume = 0.1;
   let visible = true;
   let night = false;
   let shuffle = false;
@@ -221,12 +222,12 @@ export function createNewYearPlayer({
     body,
     side
   );
-  root.append(toggle, panel, playlist, status);
-
   const audio = document.createElement("audio");
   audio.preload = "none";
   audio.volume = volume;
-  root.appendChild(audio);
+
+  const aurora = createNewYearPlayerAurora({ audio, root });
+  root.append(aurora.element, toggle, panel, playlist, status, audio);
 
   const currentTrack = () => tracks[index] ?? tracks[0];
 
@@ -267,6 +268,8 @@ export function createNewYearPlayer({
     root.classList.toggle("new-year-player--night", night);
     root.classList.toggle("new-year-player--playing", playing);
     root.hidden = !visible;
+    aurora.setNight(night);
+    aurora.setPlaying(playing && visible);
     paintPlaylist();
   };
 
@@ -455,6 +458,7 @@ export function createNewYearPlayer({
     },
     destroy() {
       destroyed = true;
+      aurora.destroy();
       audio.pause();
       audio.removeAttribute("src");
       audio.load?.();

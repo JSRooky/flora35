@@ -26,7 +26,7 @@
 
 .new-year-welcome-backdrop__flake {
   position: absolute;
-  top: -18%;
+  top: var(--ny-welcome-snow-top, -18%);
   left: var(--ny-welcome-snow-x);
   width: var(--ny-welcome-snow-size);
   height: auto;
@@ -194,10 +194,9 @@
   cursor: pointer;
 }
 
+.screen-welcome__cta:focus,
 .screen-welcome__cta:focus-visible {
-  outline: 2px solid #f3d48a;
-  outline-offset: 4px;
-  border-radius: 999px;
+  outline: none;
 }
 
 .screen-load__progress {
@@ -324,15 +323,19 @@
 @media (prefers-reduced-motion: reduce) {
   .new-year-welcome-backdrop__flake {
     animation: none;
-    top: 12%;
+    top: var(--ny-welcome-snow-top, 12%);
     opacity: calc(var(--ny-welcome-snow-opacity) * 0.75);
   }
 }
 
 :root[data-flora-perf="low"] .new-year-welcome-backdrop__flake {
-  animation: none;
-  top: 8%;
-  opacity: calc(var(--ny-welcome-snow-opacity) * 0.7);
+  animation-name: new-year-welcome-snow-fall !important;
+  animation-duration: var(--ny-welcome-snow-duration) !important;
+  animation-timing-function: linear !important;
+  animation-iteration-count: infinite !important;
+  animation-delay: var(--ny-welcome-snow-delay) !important;
+  top: var(--ny-welcome-snow-top, -18%);
+  opacity: var(--ny-welcome-snow-opacity);
 }
 
 :root[data-flora-new-year-welcome="open"] .mapboxgl-canvas-container,

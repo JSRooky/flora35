@@ -3,6 +3,7 @@ import { initMap } from "./components/initMap";
 import { addNewYearLayer } from "./newYear/newYearLayer";
 import { isNewYearPresentationMode } from "./newYear/newYearMode";
 import { ensureNewYearPreload } from "./newYear/newYearPreload";
+import { applyNewYearCursors, clearNewYearCursors } from "./newYear/newYearCursors";
 import {
   mountNewYearScreens,
   setNewYearMapInteractionsLocked,
@@ -504,6 +505,7 @@ export default function MapView() {
           window.setTimeout(resolve, 800);
         })
       ]);
+      await applyNewYearCursors().catch(() => null);
       if (!cancelled) {
         screens.close();
       }
@@ -534,8 +536,18 @@ export default function MapView() {
       setNewYearPresentationMode(nextMode);
       if (nextMode) {
         document.documentElement.dataset.floraNewYearMode = "on";
+        ensureNewYearPreload()
+          .catch(() => null)
+          .then(() => {
+            if (isNewYearPresentationMode()) {
+              return applyNewYearCursors();
+            }
+            return null;
+          })
+          .catch(() => null);
       } else {
         delete document.documentElement.dataset.floraNewYearMode;
+        clearNewYearCursors();
       }
     };
 
@@ -544,6 +556,7 @@ export default function MapView() {
     return () => {
       window.clearInterval(timerId);
       delete document.documentElement.dataset.floraNewYearMode;
+      clearNewYearCursors();
     };
   }, []);
 

@@ -8,7 +8,9 @@ import {
   fireworksIntensityAt,
   cardFireworksOptions,
   cityFireworksOptions,
+  cityFireworksScreenRect,
   fireworkSoundUrls,
+  screenRectsOverlap,
   isNewYearAudioUnlocked,
   pauseFireworksShow,
   prefersReducedFireworksMotion,
@@ -42,6 +44,14 @@ describe("New Year fireworks", () => {
     expect(fireworksIntensityAt(15000, 20)).toBe(20);
     expect(fireworksIntensityAt(20000, 20)).toBe(10);
     expect(fireworksIntensityAt(25000, 20)).toBe(0);
+  });
+
+  test("places the city launch box above the tree and detects overlapping trees", () => {
+    const rect = cityFireworksScreenRect({ x: 100, y: 200 });
+
+    expect(rect).toEqual({ left: -20, top: -32, right: 220, bottom: 188 });
+    expect(screenRectsOverlap(rect, { left: 80, right: 120, top: 140, bottom: 200 })).toBe(true);
+    expect(screenRectsOverlap(rect, { left: 230, right: 260, top: 140, bottom: 200 })).toBe(false);
   });
 
   test("keeps firework sound silent until the page has been clicked", () => {

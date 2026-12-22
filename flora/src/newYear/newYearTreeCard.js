@@ -143,11 +143,7 @@ export function createTreeBalloonContent({ placeName, onOpenSpecies }) {
   );
   const moreText = document.createElement("span");
   moreText.textContent = "Ёлки бывают разные";
-  const moreArrow = document.createElement("span");
-  moreArrow.className = "new-year-tree-balloon__more-arrow";
-  moreArrow.setAttribute("aria-hidden", "true");
-  moreArrow.textContent = "→";
-  more.append(moreIcon, moreText, moreArrow);
+  more.append(moreIcon, moreText);
   more.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();

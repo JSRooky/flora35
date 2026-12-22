@@ -1,0 +1,57 @@
+:root[data-flora-new-year-cursors="on"] {
+  cursor: var(--flora-ny-cursor-default);
+}
+
+:root[data-flora-new-year-cursors="on"] body,
+:root[data-flora-new-year-cursors="on"] .new-year-screens,
+:root[data-flora-new-year-cursors="on"] .new-year-screen,
+:root[data-flora-new-year-cursors="on"] .mapboxgl-map {
+  cursor: var(--flora-ny-cursor-default);
+}
+
+:root[data-flora-new-year-cursors="on"] a[href],
+:root[data-flora-new-year-cursors="on"] button,
+:root[data-flora-new-year-cursors="on"] summary,
+:root[data-flora-new-year-cursors="on"] select,
+:root[data-flora-new-year-cursors="on"] label,
+:root[data-flora-new-year-cursors="on"] [role="button"],
+:root[data-flora-new-year-cursors="on"] [role="link"],
+:root[data-flora-new-year-cursors="on"] [role="tab"],
+:root[data-flora-new-year-cursors="on"] input[type="button"],
+:root[data-flora-new-year-cursors="on"] input[type="submit"],
+:root[data-flora-new-year-cursors="on"] input[type="reset"],
+:root[data-flora-new-year-cursors="on"] input[type="checkbox"],
+:root[data-flora-new-year-cursors="on"] input[type="radio"],
+:root[data-flora-new-year-cursors="on"] input[type="range"],
+:root[data-flora-new-year-cursors="on"] .screen-welcome__cta,
+:root[data-flora-new-year-cursors="on"] .new-year-tree-marker__scaler,
+:root[data-flora-new-year-cursors="on"] .new-year-player__toggle,
+:root[data-flora-new-year-cursors="on"] .new-year-player__icon,
+:root[data-flora-new-year-cursors="on"] .new-year-player__play,
+:root[data-flora-new-year-cursors="on"] .new-year-player__track,
+:root[data-flora-new-year-cursors="on"] .new-year-tree-balloon__more,
+:root[data-flora-new-year-cursors="on"] .new-year-trees-panel__close,
+:root[data-flora-new-year-cursors="on"] .new-year-trees-panel__more,
+:root[data-flora-new-year-cursors="on"] .mapboxgl-canvas-container.mapboxgl-interactive.mapboxgl-track-pointer,
+:root[data-flora-new-year-cursors="on"] .mapboxgl-canvas[style*="pointer"] {
+  cursor: var(--flora-ny-cursor-pointer);
+}
+
+:root[data-flora-new-year-cursors="on"] button:disabled,
+:root[data-flora-new-year-cursors="on"] .new-year-trees-panel__more:disabled {
+  cursor: var(--flora-ny-cursor-default);
+}
+
+:root[data-flora-new-year-cursors="on"] .mapboxgl-canvas-container.mapboxgl-interactive,
+:root[data-flora-new-year-cursors="on"] .mapboxgl-ctrl-group button.mapboxgl-ctrl-compass {
+  cursor: var(--flora-ny-cursor-grab);
+}
+
+:root[data-flora-new-year-cursors="on"] .mapboxgl-canvas-container.mapboxgl-interactive:active,
+:root[data-flora-new-year-cursors="on"] .mapboxgl-ctrl-group button.mapboxgl-ctrl-compass:active {
+  cursor: var(--flora-ny-cursor-grabbing);
+}
+
+:root[data-flora-new-year-cursors="on"] .mapboxgl-canvas[style*="pointer"] {
+  cursor: var(--flora-ny-cursor-pointer) !important;
+}
