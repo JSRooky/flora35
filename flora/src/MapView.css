@@ -130,23 +130,23 @@
   left: 50%;
   bottom: -18px;
   z-index: 0;
-  width: 118%;
-  height: 46px;
+  width: 128%;
+  height: 58px;
   border-radius: 50%;
   pointer-events: none;
   opacity: 0;
-  filter: blur(24px);
+  filter: blur(14px);
   transform: translateX(-50%);
   background: linear-gradient(105deg, #3ddeb0, #4ec4ff, #8b7cff, #e07ad6, #f0c36a, #3ddeb0);
 }
 
 .new-year-player--open .new-year-player__glow {
-  bottom: -24px;
-  height: 64px;
+  bottom: -28px;
+  height: 78px;
 }
 
 .new-year-player--night .new-year-player__glow {
-  filter: blur(26px);
+  filter: blur(16px);
 }
 
 .new-year-player__toggle,

@@ -3,7 +3,7 @@
   left: 50%;
   bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   z-index: 1200;
-  width: min(168px, calc(100vw - 32px));
+  width: min(128px, calc(100vw - 32px));
   padding: 0;
   border: 0;
   background: transparent;

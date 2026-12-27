@@ -22,7 +22,7 @@ describe("New Year player glow", () => {
   test("makes the glow brighter when the music or volume rises", () => {
     expect(glowBrightness(0.8, 0.9)).toBeGreaterThan(glowBrightness(0.3, 0.9));
     expect(glowBrightness(0.8, 0.9)).toBeGreaterThan(glowBrightness(0.8, 0.1));
-    expect(glowBrightness(0.18, 0.1)).toBeGreaterThan(0.15);
+    expect(glowBrightness(0.18, 0.1)).toBeGreaterThan(0.6);
     expect(glowBrightness(0.8, 0)).toBe(0);
   });
 
@@ -46,8 +46,31 @@ describe("New Year player glow", () => {
 
     aurora.setPlaying(true);
     aurora.setNight(true);
+    expect(Number(aurora.element.style.opacity)).toBeGreaterThan(0);
     aurora.setPlaying(false);
     aurora.destroy();
     expect(aurora.element.isConnected).toBe(false);
+  });
+
+  test("keeps the glow visible while music plays even if motion is reduced", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = (query) => ({
+      matches: String(query).includes("prefers-reduced-motion"),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {}
+    });
+
+    const audio = document.createElement("audio");
+    audio.volume = 0.1;
+    const aurora = createNewYearPlayerAurora({ audio });
+    document.body.appendChild(aurora.element);
+
+    aurora.setPlaying(true);
+    expect(Number(aurora.element.style.opacity)).toBeGreaterThan(0);
+
+    aurora.setPlaying(false);
+    aurora.destroy();
+    window.matchMedia = originalMatchMedia;
   });
 });

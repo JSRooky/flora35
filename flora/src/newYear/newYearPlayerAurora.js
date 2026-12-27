@@ -34,7 +34,8 @@ export function glowBrightness(overall, volume) {
   if (level <= 0 || energy <= 0) {
     return 0;
   }
-  return Math.min(1, Math.pow(energy, 0.72) * (0.62 + level * 0.7));
+  const lifted = Math.min(1, energy * 1.8);
+  return Math.min(1, 0.34 + Math.pow(lifted, 0.5) * (0.55 + level * 0.18));
 }
 
 export function glowColor(bands, night = false, time = 0) {
@@ -42,8 +43,8 @@ export function glowColor(bands, night = false, time = 0) {
   const mid = Math.min(1, Math.max(0, bands?.mid || 0));
   const treble = Math.min(1, Math.max(0, bands?.treble || 0));
   const shift = (Number(time) / 18 + bass * 36 + mid * 78 + treble * 132) % 360;
-  const saturation = night ? 84 : 72;
-  const lightness = night ? 64 : 54;
+  const saturation = night ? 92 : 82;
+  const lightness = night ? 74 : 64;
   const stops = [0, 58, 122, 188, 254, 318].map((offset, index) => {
     const hue = Math.round((shift + offset) % 360);
     return `hsl(${hue} ${saturation}% ${lightness}%) ${index * 20}%`;
@@ -132,7 +133,11 @@ export function createNewYearPlayerAurora({ audio } = {}) {
     smoothMid += (bands.mid - smoothMid) * 0.22;
     smoothTreble += (bands.treble - smoothTreble) * 0.22;
 
-    const brightness = glowBrightness(smoothEnergy, volume);
+    const level = Math.min(1, Math.max(0, Number(volume) || 0));
+    let brightness = glowBrightness(smoothEnergy, volume);
+    if (brightness <= 0 && level > 0) {
+      brightness = 0.42;
+    }
     const opacity = brightness.toFixed(3);
     if (opacity !== lastOpacity) {
       glow.style.opacity = opacity;
@@ -151,10 +156,12 @@ export function createNewYearPlayerAurora({ audio } = {}) {
       lastGradient = gradient;
     }
 
-    const transform = `translateX(-50%) scale(${(1 + smoothBass * 0.16).toFixed(3)})`;
-    if (transform !== lastTransform) {
-      glow.style.transform = transform;
-      lastTransform = transform;
+    if (!prefersReducedMotion()) {
+      const transform = `translateX(-50%) scale(${(1 + smoothBass * 0.16).toFixed(3)})`;
+      if (transform !== lastTransform) {
+        glow.style.transform = transform;
+        lastTransform = transform;
+      }
     }
   };
 
@@ -179,9 +186,7 @@ export function createNewYearPlayerAurora({ audio } = {}) {
       lastPaintAt = now;
       paintFrame(now);
     }
-    if (!prefersReducedMotion()) {
-      frameId = window.requestAnimationFrame(tick);
-    }
+    frameId = window.requestAnimationFrame(tick);
   };
 
   const startLoop = () => {
@@ -190,9 +195,7 @@ export function createNewYearPlayerAurora({ audio } = {}) {
     }
     stopLoop();
     paintFrame();
-    if (!prefersReducedMotion()) {
-      frameId = window.requestAnimationFrame(tick);
-    }
+    frameId = window.requestAnimationFrame(tick);
   };
 
   return {

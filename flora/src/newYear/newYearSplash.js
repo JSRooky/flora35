@@ -1,4 +1,8 @@
-import { isNewYearModeForced, isNewYearPreviewEnabled } from "./newYearMode";
+import {
+  isNewYearModeForced,
+  isNewYearPreviewEnabled,
+  isNewYearTestEveEnabled
+} from "./newYearMode";
 import { subscribeNewYearPreload } from "./newYearPreload";
 import {
   createWelcomeSnowBackdrop,
@@ -56,9 +60,14 @@ export function markNewYearWelcomeSeen() {
 
 export function isNewYearSplashTestMode({
   search,
-  envPreview
+  envPreview,
+  envTestEve
 } = {}) {
-  return isNewYearPreviewEnabled(search, envPreview) || isNewYearModeForced(search);
+  return (
+    isNewYearPreviewEnabled(search, envPreview) ||
+    isNewYearModeForced(search) ||
+    isNewYearTestEveEnabled(search, envTestEve)
+  );
 }
 
 export function shouldShowNewYearWelcome({
@@ -127,8 +136,8 @@ function createWelcomeScreen(publicUrl, onContinue) {
   copy.append(
     brandMark(),
     title,
-    subtitle,
     screenImage("welcome", "berry_divider.png", "new-year-screen__divider", publicUrl),
+    subtitle,
     button
   );
 

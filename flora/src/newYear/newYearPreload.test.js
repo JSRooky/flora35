@@ -9,6 +9,7 @@ import {
 } from "./newYearPreload";
 import {
   NEW_YEAR_WELCOME_STORAGE_KEY,
+  isNewYearSplashTestMode,
   mountNewYearScreens,
   mountNewYearSplash,
   newYearScreenAssetUrl,
@@ -78,6 +79,17 @@ describe("New Year preload", () => {
     expect(document.querySelector(".new-year-welcome-backdrop").hidden).toBe(false);
     expect(document.documentElement.dataset.floraNewYearWelcome).toBe("open");
     expect(document.querySelector(".screen-welcome__cta").textContent).toBe("Следить за Новым годом");
+    expect(
+      [...document.querySelector("#screen-welcome .new-year-screen__copy").children].map(
+        (node) => node.className
+      )
+    ).toEqual([
+      "new-year-screen__brand",
+      "new-year-screen__title",
+      "new-year-screen__divider",
+      "new-year-screen__subtitle",
+      "screen-welcome__cta"
+    ]);
     expect(document.querySelectorAll(".new-year-welcome-backdrop__flake").length).toBeGreaterThan(0);
 
     document.querySelector(".screen-welcome__cta").click();
@@ -97,6 +109,13 @@ describe("New Year preload", () => {
     window.localStorage.setItem(NEW_YEAR_WELCOME_STORAGE_KEY, "1");
     expect(shouldShowNewYearWelcome({ forceEveryVisit: false })).toBe(false);
     expect(shouldShowNewYearWelcome({ forceEveryVisit: true })).toBe(true);
+    expect(isNewYearSplashTestMode({ search: "?newYearEve=1", envPreview: undefined, envTestEve: undefined })).toBe(
+      true
+    );
+    expect(isNewYearSplashTestMode({ search: "", envPreview: undefined, envTestEve: "1" })).toBe(true);
+    expect(isNewYearSplashTestMode({ search: "?newYearEve=0", envPreview: undefined, envTestEve: "1" })).toBe(
+      false
+    );
   });
 
   test("locks map interactions while welcome is open", () => {

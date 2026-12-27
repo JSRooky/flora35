@@ -163,6 +163,10 @@
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
 }
 
+.new-year-screen--welcome .new-year-screen__subtitle {
+  margin-top: 6px;
+}
+
 .new-year-screen__divider {
   display: block;
   width: 168px;
@@ -277,6 +281,10 @@
   .new-year-screen__subtitle {
     margin-top: 4px;
     font-size: 12px;
+  }
+
+  .new-year-screen--welcome .new-year-screen__subtitle {
+    margin-top: 4px;
   }
 
   .new-year-screen__divider {
