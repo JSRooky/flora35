@@ -45,20 +45,37 @@ export async function finalizeLoadDestination(destination, onTempLayersChange, {
   return layer;
 }
 
+export function LoadDestinationBudget() {
+  const [budget, setBudget] = useState(() => getTempLayerBudgetStatus(0));
+
+  useEffect(() => {
+    return subscribeTempLayers(() => {
+      setBudget(getTempLayerBudgetStatus(0));
+    });
+  }, []);
+
+  return (
+    <span className="load-destination-budget">
+      В памяти: {new Intl.NumberFormat("ru-RU").format(budget.currentCount)} точек (~
+      {formatTempDataSize(budget.currentBytes)}) из{" "}
+      {new Intl.NumberFormat("ru-RU").format(budget.limit)}
+    </span>
+  );
+}
+
 export default function LoadDestinationSelect({
   value,
   onChange,
   source = "gbif",
   includeExternal = true,
-  disabled = false
+  disabled = false,
+  showBudget = true
 }) {
   const [plaques, setPlaques] = useState(() => listTempLayerPlaques());
-  const [budget, setBudget] = useState(() => getTempLayerBudgetStatus(0));
 
   useEffect(() => {
     return subscribeTempLayers(() => {
       setPlaques(listTempLayerPlaques());
-      setBudget(getTempLayerBudgetStatus(0));
     });
   }, []);
 
@@ -110,13 +127,7 @@ export default function LoadDestinationSelect({
           </option>
         ))}
       </select>
-      {value !== LOAD_LAYER_DEST.EXTERNAL ? (
-        <span className="load-destination-budget">
-          В памяти: {new Intl.NumberFormat("ru-RU").format(budget.currentCount)} точек (~
-          {formatTempDataSize(budget.currentBytes)}) из{" "}
-          {new Intl.NumberFormat("ru-RU").format(budget.limit)}
-        </span>
-      ) : null}
+      {showBudget && value !== LOAD_LAYER_DEST.EXTERNAL ? <LoadDestinationBudget /> : null}
     </label>
   );
 }

@@ -77,12 +77,14 @@
 :root[data-flora-perf="low"] .panel-taskbar,
 :root[data-flora-perf="low"] .panel-taskbar-item,
 :root[data-flora-perf="low"] .module-menu,
-:root[data-flora-perf="low"] .module-menu-panel {
+:root[data-flora-perf="low"] .module-menu-panel,
+:root[data-flora-perf="low"] .about-project-dialog {
   box-shadow: none !important;
 }
 
 /* Непрозрачная подложка панелей вместо размытой: текст остаётся читаемым. */
-:root[data-flora-perf="low"] .module-panel-stack > :not([class*="-overlay"]) {
+:root[data-flora-perf="low"] .module-panel-stack > :not([class*="-overlay"]),
+:root[data-flora-perf="low"] .about-project-dialog {
   background-color: var(--flora-panel-bg-solid, #ffffff);
 }
 

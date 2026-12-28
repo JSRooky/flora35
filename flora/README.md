@@ -231,8 +231,9 @@ RTL-тестами (`PanelPrimitives.test.js`).
 ```
 
 1. **Источники** (`DATA_SOURCE_MODES` в `locations/loadPoints.js`):
-   `none`, `points` (локальный JSON), `userpoints`, `external` (GBIF + iNaturalist),
-   `temp` (временные слои), `merged` (объединённые точки), `redbook`, `all`.
+   `none`, `demo` (демонстрационный слой, по умолчанию), `points` (проверенные),
+   `userpoints`, `external` (GBIF + iNaturalist), `temp` (временные слои),
+   `merged` (объединённые точки), `redbook`, `all`.
 2. **Точки** приводятся к единому виду (FeatureCollection Mapbox) —
    `gbif/mapOccurrenceToFeature.js`, `inaturalist/mapObservationToFeature.js`.
 3. **Фильтры** применяются каскадом: базовые (`baseLocationFilters`), свойства
@@ -248,7 +249,7 @@ RTL-тестами (`PanelPrimitives.test.js`).
    выборке и возвращает `{ method, meta, metrics, series, methodology }` —
    именно эта структура попадает в отчёт и на графики.
 
-Коллекции Firestore: `findings` (проверенные находки), `user_submissions`
+Коллекции Firestore: `findings` (демонстрационные `dataset=demo` и проверенные `dataset=points` находки), `user_submissions`
 (заявки пользователей), `merged_points`, `point_attributions`; границы —
 отдельные коллекции на слой (`firebase/boundsCollectionFirestore.js`).
 

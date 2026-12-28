@@ -29,11 +29,17 @@ describe("slimMapFeatures", () => {
       {
         type: "Feature",
         geometry: { type: "Point", coordinates: [30, 60] },
-        properties: { regnum: "plantae", note: "field diary", name_latin: "Betula" }
+        properties: {
+          regnum: "plantae",
+          note: "field diary",
+          name_latin: "Betula",
+          finding_id: "betula-001"
+        }
       }
     ]);
     expect(feature.properties.regnum).toBe("plantae");
     expect(feature.properties.name_latin).toBe("Betula");
+    expect(feature.properties.finding_id).toBe("betula-001");
     expect(feature.properties.note).toBeUndefined();
   });
 });

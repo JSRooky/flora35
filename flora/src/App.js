@@ -35,6 +35,8 @@ import {
   setToolFeaturesContext,
   showSharedPointPin,
   showSharedPointPopup,
+  showSelectedPointPopup,
+  clearSelectedPointPopup,
   updateSelectedPointHighlight,
   getToolFeatures,
   getMapFilterSnapshotFeatures,
@@ -357,8 +359,8 @@ import "./styles/panelMetrics.css";
 import "./MapView.css";
 import {
   DEFAULT_CLUSTER_BY_REGNUM,
-  DEFAULT_CLUSTER_PIE_CHARTS,
   DEFAULT_CLUSTERING_ENABLED,
+  getDefaultClusterPieChartsForDataSource,
   DEFAULT_DENSE_CLUSTERS_HIGHLIGHT,
   DEFAULT_MARKERS_VISIBLE,
   LOCATION_FILTERS_DEBOUNCE_MS,
@@ -372,6 +374,49 @@ import { useGeometryToolsDomain } from "./app/geometryToolsDomain";
 import { useLayerSyncDomain } from "./app/layerSyncDomain";
 
 hydrateRedBookStoreFromPersistence();
+
+const SHOW_POINT_POPUP_STORAGE_KEY = "flora35-show-point-popup";
+const POINT_POPUP_FILTERS_STORAGE_KEY = "flora35-point-popup-filters";
+
+function loadStoredFlag(storageKey) {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return false;
+  }
+
+  try {
+    return window.localStorage.getItem(storageKey) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function saveStoredFlag(storageKey, enabled) {
+  if (typeof window === "undefined" || !window.localStorage) {
+    return;
+  }
+
+  try {
+    window.localStorage.setItem(storageKey, enabled ? "1" : "0");
+  } catch {
+    // localStorage может быть недоступен — выбор останется только в текущей сессии.
+  }
+}
+
+function loadShowPointPopup() {
+  return loadStoredFlag(SHOW_POINT_POPUP_STORAGE_KEY);
+}
+
+function saveShowPointPopup(enabled) {
+  saveStoredFlag(SHOW_POINT_POPUP_STORAGE_KEY, enabled);
+}
+
+function loadPointPopupFilters() {
+  return loadStoredFlag(POINT_POPUP_FILTERS_STORAGE_KEY);
+}
+
+function savePointPopupFilters(enabled) {
+  saveStoredFlag(POINT_POPUP_FILTERS_STORAGE_KEY, enabled);
+}
 
 /**
  * Какой панели соответствует модуль меню.
@@ -417,7 +462,9 @@ export default function MapView() {
   const [statusFilters, setStatusFilters] = useState([]);
   const [regnumFilters, setRegnumFilters] = useState([]);
   const [clusterByRegnum, setClusterByRegnumState] = useState(DEFAULT_CLUSTER_BY_REGNUM);
-  const [clusterByTempLayers, setClusterByTempLayersState] = useState(true);
+  const [clusterByTempLayers, setClusterByTempLayersState] = useState(
+    () => !getDefaultClusterPieChartsForDataSource(DEFAULT_DATA_SOURCE_MODE)
+  );
   const [clusterByTempSublayers, setClusterByTempSublayersState] = useState(true);
   const [clusteringEnabled, setClusteringEnabledState] = useState(DEFAULT_CLUSTERING_ENABLED);
   const [compactPointDisplay, setCompactPointDisplayState] = useState(false);
@@ -426,7 +473,9 @@ export default function MapView() {
   );
   const [displayedLayerPointCount, setDisplayedLayerPointCountState] = useState(0);
   const compactGridAutoRef = useRef(false);
-  const [clusterPieCharts, setClusterPieChartsState] = useState(DEFAULT_CLUSTER_PIE_CHARTS);
+  const [clusterPieCharts, setClusterPieChartsState] = useState(() =>
+    getDefaultClusterPieChartsForDataSource(DEFAULT_DATA_SOURCE_MODE)
+  );
   const [clusterRegnumColors, setClusterRegnumColorsState] = useState(
     loadClusterRegnumColorsFromStorage
   );
@@ -568,6 +617,8 @@ export default function MapView() {
   const [areaDrawingActive, setAreaDrawingActive] = useState(false);
   const [areaGeometry, setAreaGeometry] = useState(null);
   const [hoverTooltipsDisabled, setHoverTooltipsDisabled] = useState(false);
+  const [showPointPopup, setShowPointPopup] = useState(loadShowPointPopup);
+  const [popupFilters, setPopupFilters] = useState(loadPointPopupFilters);
   // Режим «для слабых ПК»: без размытия/анимаций/подсказок. Значение хранится между сессиями.
   const [performanceMode, setPerformanceMode] = useState(loadPerformanceMode);
   const lowPerformanceMode = isLowPerformanceMode(performanceMode);
@@ -577,6 +628,18 @@ export default function MapView() {
     const nextMode = enabled ? PERFORMANCE_MODES.LOW : PERFORMANCE_MODES.AUTO;
     setPerformanceMode(nextMode);
     savePerformanceMode(nextMode);
+  }, []);
+
+  const handleShowPointPopupChange = useCallback((enabled) => {
+    const nextValue = Boolean(enabled);
+    setShowPointPopup(nextValue);
+    saveShowPointPopup(nextValue);
+  }, []);
+
+  const handlePopupFiltersChange = useCallback((enabled) => {
+    const nextValue = Boolean(enabled);
+    setPopupFilters(nextValue);
+    savePointPopupFilters(nextValue);
   }, []);
 
   useEffect(() => {
@@ -664,6 +727,7 @@ export default function MapView() {
   dataSourceModeRef.current = dataSourceMode;
   const localDataActive =
     dataSourceMode === DATA_SOURCE_MODES.ALL ||
+    dataSourceMode === DATA_SOURCE_MODES.DEMO ||
     dataSourceMode === DATA_SOURCE_MODES.POINTS ||
     dataSourceMode === DATA_SOURCE_MODES.USERPOINTS;
   const externalOnly = dataSourceMode === DATA_SOURCE_MODES.EXTERNAL;
@@ -1179,6 +1243,15 @@ export default function MapView() {
       setMergedPointsVisible(mode === DATA_SOURCE_MODES.MERGED);
       setRedBookPointsVisible(mode === DATA_SOURCE_MODES.REDBOOK);
       dataSourceModeRef.current = mode;
+
+      const nextPieCharts = getDefaultClusterPieChartsForDataSource(mode);
+      setClusterPieChartsState(nextPieCharts);
+      if (nextPieCharts) {
+        setClusterByRegnumState(false);
+        setClusterByTempLayersState(false);
+      } else {
+        setClusterByTempLayersState(true);
+      }
 
       const useRegionSummary =
         mode === DATA_SOURCE_MODES.EXTERNAL || mode === DATA_SOURCE_MODES.TEMP;
@@ -3674,6 +3747,24 @@ export default function MapView() {
     }
   }, [popupData, mapReady]);
 
+  useEffect(() => {
+    if (!map.current || !mapReady) {
+      return;
+    }
+
+    if (showPointPopup && popupData) {
+      showSelectedPointPopup(map.current, popupData, {
+        includeFilters: popupFilters,
+        activeFilters: propertyFilters,
+        activeStatusFilters: statusFilters,
+        onFilterChange: handlePropertyFilterChange,
+        onStatusFilterChange: handleStatusFilterChange
+      });
+    } else {
+      clearSelectedPointPopup();
+    }
+  }, [showPointPopup, popupFilters, popupData, mapReady, propertyFilters, statusFilters]);
+
   const handleExternalDataChange = useCallback((detail = {}) => {
     const source = detail?.source;
     clearArealDynamicsSliceCache();
@@ -5862,9 +5953,11 @@ export default function MapView() {
       } else if (isExternalFinding && dataSourceMode !== DATA_SOURCE_MODES.EXTERNAL) {
         handleDataSourceModeChange(DATA_SOURCE_MODES.EXTERNAL);
       } else if (!isExternalFinding && !isMergedFinding && !isRedBookFinding) {
-        const targetMode = isFindingInDataSource(findingId, DATA_SOURCE_MODES.POINTS)
-          ? DATA_SOURCE_MODES.POINTS
-          : DATA_SOURCE_MODES.USERPOINTS;
+        const targetMode = isFindingInDataSource(findingId, DATA_SOURCE_MODES.DEMO)
+          ? DATA_SOURCE_MODES.DEMO
+          : isFindingInDataSource(findingId, DATA_SOURCE_MODES.POINTS)
+            ? DATA_SOURCE_MODES.POINTS
+            : DATA_SOURCE_MODES.USERPOINTS;
 
         if (dataSourceMode !== targetMode) {
           handleDataSourceModeChange(targetMode);
@@ -6068,7 +6161,9 @@ export default function MapView() {
           },
           clusteringEnabled: DEFAULT_CLUSTERING_ENABLED,
           clusterByRegnum: DEFAULT_CLUSTER_BY_REGNUM,
-          clusterPieChartsEnabled: DEFAULT_CLUSTER_PIE_CHARTS,
+          clusterPieChartsEnabled: getDefaultClusterPieChartsForDataSource(
+            DEFAULT_DATA_SOURCE_MODE
+          ),
           markersVisible: DEFAULT_MARKERS_VISIBLE
         });
         addRegionBoundsLayer(mapInstance);
@@ -6735,6 +6830,10 @@ export default function MapView() {
                   onLookupRussianName={handleLookupRussianName}
                   onApplyRussianName={handleApplyRussianName}
                   onClearRussianName={handleClearRussianName}
+                  showPointPopup={showPointPopup}
+                  onShowPointPopupChange={handleShowPointPopupChange}
+                  popupFilters={popupFilters}
+                  onPopupFiltersChange={handlePopupFiltersChange}
                 />
               )}
               {!isPanelMinimized(PANEL_IDS.DENSE) && (
@@ -6791,6 +6890,10 @@ export default function MapView() {
               onLookupRussianName={handleLookupRussianName}
               onApplyRussianName={handleApplyRussianName}
               onClearRussianName={handleClearRussianName}
+              showPointPopup={showPointPopup}
+              onShowPointPopupChange={handleShowPointPopupChange}
+              popupFilters={popupFilters}
+              onPopupFiltersChange={handlePopupFiltersChange}
             />
           )}
           {((activeModule === MODULE_IDS.AREAL || isPanelOpen(MODULE_PANEL_IDS[MODULE_IDS.AREAL])) ||

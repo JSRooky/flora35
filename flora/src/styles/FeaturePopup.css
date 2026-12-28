@@ -61,6 +61,13 @@
   line-height: 1.4;
 }
 
+.feature-popup-display-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 9px;
+}
+
 .popup-content {
   margin-top: 9px;
   display: flex;

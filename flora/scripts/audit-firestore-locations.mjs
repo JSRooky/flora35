@@ -100,6 +100,7 @@ function auditLocalCollections() {
   console.log("\n=== Local SpeciesCollection files ===\n");
 
   const files = [
+    readSpeciesCollection("src/locations/demo.json"),
     readSpeciesCollection("src/locations/points.json"),
     readSpeciesCollection("src/locations/userpoints.json")
   ];

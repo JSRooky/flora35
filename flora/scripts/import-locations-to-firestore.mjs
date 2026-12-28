@@ -135,6 +135,7 @@ async function main() {
   loadEnvFile(".env");
   loadEnvFile(".env.local");
 
+  const demo = readSpeciesCollection("src/locations/demo.json");
   const points = readSpeciesCollection("src/locations/points.json");
 
   // Пользовательские находки (userpoints.json) в приложении читаются из коллекции
@@ -142,8 +143,11 @@ async function main() {
   // import-user-submissions-to-firestore.mjs. Импорт userpoints.json сюда раньше
   // писал документы с dataset: "userpoints" в findings, которые приложение
   // никогда не показывало (loadLocationsFromFirestore фильтрует findings по
-  // dataset === "points").
-  const allDocs = speciesCollectionToFindingDocs(points, LOCATION_DATASETS.POINTS);
+  // dataset === "demo" / "points").
+  const allDocs = [
+    ...speciesCollectionToFindingDocs(demo, LOCATION_DATASETS.DEMO),
+    ...speciesCollectionToFindingDocs(points, LOCATION_DATASETS.POINTS)
+  ];
 
   const ids = new Set();
   allDocs.forEach(({ id }) => {
@@ -153,7 +157,8 @@ async function main() {
     ids.add(id);
   });
 
-  console.log(`Prepared ${allDocs.length} verified findings (points.json)`);
+  console.log(`Prepared ${speciesCollectionToFindingDocs(demo, LOCATION_DATASETS.DEMO).length} demonstration findings (demo.json)`);
+  console.log(`Prepared ${speciesCollectionToFindingDocs(points, LOCATION_DATASETS.POINTS).length} verified findings (points.json)`);
   console.log(`Total documents for collection "${FINDINGS_COLLECTION}": ${allDocs.length}`);
 
   if (dryRun) {

@@ -4,6 +4,10 @@ import {
   formatPropertyValue,
   getPropertyLabel
 } from "./featurePropertyLabels";
+import {
+  getFeaturePanelFilterRows,
+  isFeaturePanelFilterChecked
+} from "./featurePanelFilters";
 import { getFeatureCollection } from "../locations/loadPoints";
 import { findGbifFeatureByKey, getGbifFeatureCount, getGbifFeaturesByIndices, getGbifColumnarTable, getGbifStoreGeneration } from "../gbif/gbifStore";
 import {
@@ -138,6 +142,14 @@ const CLUSTER_OPTIONS = {
   clusterRadius: 50
 };
 
+/**
+ * Mapbox отдаёт feature.id только для числовых id или через promoteId.
+ * У находок id строковый, поэтому булавка скрывает кружок по finding_id.
+ */
+const LOCATION_SOURCE_ID = {
+  promoteId: "finding_id"
+};
+
 /** Ключ фильтра GeoJSON-полигона в объекте filters для applyLocationsFilter. */
 export const WITHIN_FEATURE_FILTER_KEY = "__withinFeature";
 
@@ -204,6 +216,7 @@ let locationsDensePileMembers = new Map();
 let markersVisible = true;
 let clusterPieChartMarkersOnScreen = {};
 let clusterPieChartRenderHandler = null;
+let clusterPieChartSourceHandler = null;
 let clusterPieChartMap = null;
 let currentFilters = {};
 /** Стабильные ключи точек, скрытых пользователем (исключаются из карты и инструментов). */
@@ -261,6 +274,7 @@ let sharedPointPinFeatureKey = null;
 let sharedPointPinObjectUrl = null;
 let sharedPointPopup = null;
 let sharedPointPopupDetailsHandler = null;
+let selectedPointPopup = null;
 let selectedPointPinMarker = null;
 let selectedPointPinFeatureKey = null;
 let selectedPointPinObjectUrl = null;
@@ -323,8 +337,35 @@ function buildPointTooltipHtml(nameRu, nameLatin, speciesPointCount) {
   return lines.join("");
 }
 
-/** HTML компактной карточки точки (share-ссылка). */
-function buildSharedPointPopupHtml(feature) {
+function buildSharedPointPopupFilterRowsHtml(
+  feature,
+  { activeFilters = {}, activeStatusFilters = [] } = {}
+) {
+  return getFeaturePanelFilterRows(feature).map((row) => {
+    const checked = isFeaturePanelFilterChecked(row, activeFilters, activeStatusFilters);
+    return [
+      `<div class="shared-point-popup-row shared-point-popup-row--filter">`,
+      `<span class="shared-point-popup-label">${escapeHtml(row.label)}:</span>`,
+      `<span class="shared-point-popup-value">${escapeHtml(row.displayValue)}</span>`,
+      `<label class="property-switch" title="Показать маркеры с этим свойством">`,
+      `<input type="checkbox" data-point-popup-filter="${escapeHtml(row.key)}" data-point-popup-filter-kind="${escapeHtml(row.kind)}"${checked ? " checked" : ""} />`,
+      `<span class="property-switch-slider"></span>`,
+      `</label>`,
+      `</div>`
+    ].join("");
+  });
+}
+
+/** HTML компактной карточки точки (share-ссылка и опциональный popup клика). */
+function buildSharedPointPopupHtml(
+  feature,
+  {
+    includeDetailsButton = true,
+    includeFilters = false,
+    activeFilters = {},
+    activeStatusFilters = []
+  } = {}
+) {
   const properties = feature?.properties ?? {};
   const { name_ru: nameRu, name_latin: nameLatin } = properties;
   const title = nameRu || nameLatin || "Точка данных";
@@ -334,32 +375,63 @@ function buildSharedPointPopupHtml(feature) {
     lines.push(`<div class="shared-point-popup-subtitle">${escapeHtml(nameLatin)}</div>`);
   }
 
-  const detailRows = SHARED_POINT_POPUP_FIELDS.flatMap((key) => {
-    const value = properties[key];
+  const detailRows = includeFilters
+    ? buildSharedPointPopupFilterRowsHtml(feature, { activeFilters, activeStatusFilters })
+    : SHARED_POINT_POPUP_FIELDS.flatMap((key) => {
+        const value = properties[key];
 
-    if (value == null || value === "") {
-      return [];
-    }
+        if (value == null || value === "") {
+          return [];
+        }
 
-    return [
-      `<div class="shared-point-popup-row">`,
-      `<span class="shared-point-popup-label">${escapeHtml(getPropertyLabel(key))}:</span>`,
-      `<span class="shared-point-popup-value">${escapeHtml(formatPropertyValue(key, value))}</span>`,
-      `</div>`
-    ];
-  });
+        return [
+          `<div class="shared-point-popup-row">`,
+          `<span class="shared-point-popup-label">${escapeHtml(getPropertyLabel(key))}:</span>`,
+          `<span class="shared-point-popup-value">${escapeHtml(formatPropertyValue(key, value))}</span>`,
+          `</div>`
+        ];
+      });
 
   if (detailRows.length > 0) {
     lines.push(`<div class="shared-point-popup-details">${detailRows.join("")}</div>`);
   }
 
-  lines.push(
-    '<div class="feature-popup-actions shared-point-popup-actions">',
-    '<button type="button" class="feature-popup-action-btn" data-shared-point-details>Подробнее</button>',
-    "</div>"
-  );
+  if (includeDetailsButton) {
+    lines.push(
+      '<div class="feature-popup-actions shared-point-popup-actions">',
+      '<button type="button" class="feature-popup-action-btn" data-shared-point-details>Подробнее</button>',
+      "</div>"
+    );
+  }
 
   return lines.join("");
+}
+
+function bindSelectedPointPopupFilters(popup, feature, { onFilterChange, onStatusFilterChange } = {}) {
+  const root = popup.getElement();
+  if (!root) {
+    return;
+  }
+
+  const rows = getFeaturePanelFilterRows(feature);
+  root.querySelectorAll("[data-point-popup-filter]").forEach((input) => {
+    input.addEventListener("change", (event) => {
+      event.stopPropagation();
+      const key = input.getAttribute("data-point-popup-filter");
+      const kind = input.getAttribute("data-point-popup-filter-kind");
+      const row = rows.find((item) => item.key === key && item.kind === kind);
+      if (!row) {
+        return;
+      }
+
+      if (kind === "status") {
+        onStatusFilterChange?.(row.value, event.target.checked);
+        return;
+      }
+
+      onFilterChange?.(row.key, row.value, event.target.checked);
+    });
+  });
 }
 
 function getFeatureSpeciesKey(feature) {
@@ -587,13 +659,21 @@ function removeOrphanedClusterPieChartMarkers(map) {
 }
 
 function detachClusterPieChartMarkers(map = clusterPieChartMap) {
-  if (clusterPieChartRenderHandler && clusterPieChartMap) {
-    clusterPieChartMap.off("render", clusterPieChartRenderHandler);
+  if (clusterPieChartMap) {
+    if (clusterPieChartRenderHandler) {
+      clusterPieChartMap.off("moveend", clusterPieChartRenderHandler);
+      clusterPieChartMap.off("zoomend", clusterPieChartRenderHandler);
+      clusterPieChartMap.off("idle", clusterPieChartRenderHandler);
+    }
+    if (clusterPieChartSourceHandler) {
+      clusterPieChartMap.off("sourcedata", clusterPieChartSourceHandler);
+    }
   }
 
   removeAllClusterPieChartMarkers();
   removeOrphanedClusterPieChartMarkers(map);
   clusterPieChartRenderHandler = null;
+  clusterPieChartSourceHandler = null;
   clusterPieChartMap = null;
 }
 
@@ -727,8 +807,24 @@ function attachClusterPieChartMarkers(map) {
       updateClusterPieChartMarkers(map);
     }, 100);
   };
+  clusterPieChartSourceHandler = (event) => {
+    if (
+      event?.isSourceLoaded &&
+      typeof event.sourceId === "string" &&
+      (event.sourceId === "locations" ||
+        event.sourceId.startsWith("locations-") ||
+        event.sourceId === "gbif-locations" ||
+        event.sourceId === "inat-locations" ||
+        event.sourceId === "temp-layers" ||
+        event.sourceId.startsWith("temp-layers"))
+    ) {
+      clusterPieChartRenderHandler();
+    }
+  };
   map.on("moveend", clusterPieChartRenderHandler);
   map.on("zoomend", clusterPieChartRenderHandler);
+  map.on("idle", clusterPieChartRenderHandler);
+  map.on("sourcedata", clusterPieChartSourceHandler);
   updateClusterPieChartMarkers(map);
 }
 
@@ -1155,6 +1251,77 @@ export function showSharedPointPin(map, feature) {
 export function clearSharedPointPin(map) {
   removeSharedPointPopup();
   removeSharedPointPinMarker(map);
+}
+
+function removeSelectedPointPopup() {
+  if (!selectedPointPopup) {
+    return;
+  }
+
+  const popup = selectedPointPopup;
+  selectedPointPopup = null;
+  popup.remove();
+}
+
+/** Компактное окно у выбранной точки. Закрытие прячет только карточку, булавка остаётся. */
+export function showSelectedPointPopup(
+  map,
+  feature,
+  {
+    includeFilters = false,
+    activeFilters = {},
+    activeStatusFilters = [],
+    onFilterChange,
+    onStatusFilterChange
+  } = {}
+) {
+  const coordinates = feature?.geometry?.coordinates;
+
+  if (!map || !coordinates) {
+    clearSelectedPointPopup();
+    return;
+  }
+
+  removeSelectedPointPopup();
+
+  const popup = new mapboxgl.Popup({
+    closeButton: true,
+    closeOnClick: false,
+    className: "shared-point-popup",
+    offset: [0, -(MAP_PIN_SIZE_PX + 10)],
+    maxWidth: includeFilters ? "320px" : "280px"
+  });
+
+  popup.setLngLat(coordinates).setHTML(
+    buildSharedPointPopupHtml(feature, {
+      includeDetailsButton: false,
+      includeFilters,
+      activeFilters,
+      activeStatusFilters
+    })
+  );
+
+  popup.on("close", () => {
+    if (selectedPointPopup !== popup) {
+      return;
+    }
+
+    selectedPointPopup = null;
+  });
+
+  selectedPointPopup = popup;
+  popup.addTo(map);
+
+  if (includeFilters) {
+    bindSelectedPointPopupFilters(popup, feature, {
+      onFilterChange,
+      onStatusFilterChange
+    });
+  }
+}
+
+export function clearSelectedPointPopup() {
+  removeSelectedPointPopup();
 }
 
 function removeSelectedPointPinMarker(map) {
@@ -2040,6 +2207,7 @@ function rebuildLocationsLayers(map, { reuseFiltered = false } = {}) {
   if (!isMapboxClusteringActive()) {
     map.addSource("locations", {
       type: "geojson",
+      ...LOCATION_SOURCE_ID,
       data: {
         type: "FeatureCollection",
         features: slimFeatures
@@ -2057,6 +2225,7 @@ function rebuildLocationsLayers(map, { reuseFiltered = false } = {}) {
 
       map.addSource(sourceId, {
         type: "geojson",
+        ...LOCATION_SOURCE_ID,
         data: {
           type: "FeatureCollection",
           features
@@ -2070,6 +2239,7 @@ function rebuildLocationsLayers(map, { reuseFiltered = false } = {}) {
   } else {
     map.addSource("locations", {
       type: "geojson",
+      ...LOCATION_SOURCE_ID,
       data: {
         type: "FeatureCollection",
         features: slimFeatures

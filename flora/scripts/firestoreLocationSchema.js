@@ -22,7 +22,7 @@ export const SHARED_FINDING_FIELDS = {
 
 export const COLLECTION_SCHEMAS = {
   [FINDINGS_COLLECTION]: {
-    label: "Проверенные и импортированные находки",
+    label: "Демонстрационные, проверенные и импортированные находки",
     fields: {
       dataset: { type: "string", required: true },
       ...SHARED_FINDING_FIELDS

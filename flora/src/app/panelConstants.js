@@ -46,6 +46,14 @@ export const PANEL_IDS = {
 export const DEFAULT_CLUSTERING_ENABLED = true;
 export const DEFAULT_CLUSTER_BY_REGNUM = false;
 export const DEFAULT_CLUSTER_PIE_CHARTS = false;
+export const DEFAULT_DEMO_CLUSTER_PIE_CHARTS = true;
+
+/** Кластерные диаграммы по умолчанию зависят от слоя данных. */
+export function getDefaultClusterPieChartsForDataSource(mode) {
+  return mode === "demo"
+    ? DEFAULT_DEMO_CLUSTER_PIE_CHARTS
+    : DEFAULT_CLUSTER_PIE_CHARTS;
+}
 export const LOCATION_FILTERS_DEBOUNCE_MS = 90;
 export const SPECIES_SEARCH_DEBOUNCE_MS = 250;
 export const DEFAULT_DENSE_CLUSTERS_HIGHLIGHT = false;

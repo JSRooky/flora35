@@ -9,7 +9,8 @@ import {
 
 /**
  * Загружает точки карты из Firestore:
- * findings (dataset=points) — проверенные, user_submissions — пользовательские.
+ * findings (dataset=demo) — демонстрационные, findings (dataset=points) —
+ * проверенные, user_submissions — пользовательские.
  */
 export async function loadLocationsFromFirestore() {
   if (!isFirebaseConfigured()) {
@@ -28,6 +29,10 @@ export async function loadLocationsFromFirestore() {
   ]);
 
   return {
+    demo: findingDocsToSpeciesCollection(
+      findingsSnapshot.docs,
+      LOCATION_DATASETS.DEMO
+    ),
     points: findingDocsToSpeciesCollection(
       findingsSnapshot.docs,
       LOCATION_DATASETS.POINTS

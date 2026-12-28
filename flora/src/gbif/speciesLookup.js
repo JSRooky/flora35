@@ -234,7 +234,7 @@ function matchesKingdom(item, kingdomKey) {
 }
 
 /**
- * Локальные виды из points/userpoints — удобны для русских названий.
+ * Локальные виды из demo/points/userpoints — удобны для русских названий.
  * taxonKey временный; перед загрузкой резолвится через /species/match.
  */
 function suggestLocalSpecies(query, { kingdomId = null, limit = 8 } = {}) {

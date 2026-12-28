@@ -2,7 +2,7 @@ import { downloadJsonFile } from "../redbook/redBookStore";
 import { normalizeHeatmapSettings } from "../components/heatmapSettings";
 import { sanitizeCompactGridSettings } from "../map/compactGridSettings";
 import { normalizeRegionBoundsSettings } from "../components/regionBoundsSettings";
-import { DATA_SOURCE_MODES } from "../locations/loadPoints";
+import { DATA_SOURCE_MODES, DEFAULT_DATA_SOURCE_MODE } from "../locations/loadPoints";
 import { createDefaultExternalProcessingFilters } from "../externalSources/externalProcessingFilters";
 import { createDefaultToolPointsFilterState } from "../toolPointsFilterStorage";
 import { normalizeClusterRegnumColors } from "../components/pointColors";
@@ -106,7 +106,7 @@ function summarizeConfigArchive(raw) {
 
 function normalizeDataSourceMode(value) {
   const modes = Object.values(DATA_SOURCE_MODES);
-  return modes.includes(value) ? value : DATA_SOURCE_MODES.NONE;
+  return modes.includes(value) ? value : DEFAULT_DATA_SOURCE_MODE;
 }
 
 export function parseMapConfigDocument(data) {

@@ -149,7 +149,11 @@ export default function RegionsLoadTable({
   onLoadError,
   regions = null,
   spatialByRegionId = null,
-  onTempLayersChange
+  onTempLayersChange,
+  destination: destinationProp,
+  onDestinationChange,
+  selectedRegionId = null,
+  onSelectedRegionChange
 }) {
   const regionList = Array.isArray(regions) ? regions : EXTERNAL_REGIONS;
   const previewRegions = useMemo(
@@ -171,7 +175,9 @@ export default function RegionsLoadTable({
   const [busyRegionId, setBusyRegionId] = useState(null);
   const [datasetRevision, setDatasetRevision] = useState(0);
   const [previewStatus, setPreviewStatus] = useState("loading");
-  const [destination, setDestination] = useState(LOAD_LAYER_DEST.EXTERNAL);
+  const [destinationState, setDestinationState] = useState(LOAD_LAYER_DEST.EXTERNAL);
+  const destination = destinationProp ?? destinationState;
+  const setDestination = onDestinationChange ?? setDestinationState;
   const createdPlaqueKeyRef = useRef("");
   const abortRef = useRef(null);
 
@@ -559,6 +565,16 @@ export default function RegionsLoadTable({
     ]
   );
 
+  useEffect(() => {
+    if (filteredRegions.length === 1 && selectedRegionId !== filteredRegions[0].id) {
+      onSelectedRegionChange?.(filteredRegions[0].id);
+      return;
+    }
+    if (regionList.length === 1 && selectedRegionId !== regionList[0].id) {
+      onSelectedRegionChange?.(regionList[0].id);
+    }
+  }, [filteredRegions, onSelectedRegionChange, regionList, selectedRegionId]);
+
   const sourceLabel = isInat ? "iNaturalist" : "GBIF";
   const batchBusy = Boolean(busyRegionId);
   const canLoadAll =
@@ -609,6 +625,7 @@ export default function RegionsLoadTable({
           onChange={setDestination}
           source={source}
           disabled={batchBusy || isExternalSourcesLoadActive()}
+          showBudget={false}
         />
 
         <label className="regions-load-table-filter">
@@ -708,11 +725,23 @@ export default function RegionsLoadTable({
               return (
                 <tr
                   key={region.id}
-                  className={
-                    isLoaded ? "regions-load-table-row--loaded" : undefined
-                  }
+                  className={[
+                    isLoaded ? "regions-load-table-row--loaded" : "",
+                    selectedRegionId === region.id ? "regions-load-table-row--selected" : ""
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined}
                 >
-                  <th scope="row">{region.label}</th>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="regions-load-region-select"
+                      aria-pressed={selectedRegionId === region.id}
+                      onClick={() => onSelectedRegionChange?.(region.id)}
+                    >
+                      {region.label}
+                    </button>
+                  </th>
                   {GBIF_KINGDOMS.map((kingdom) => {
                     const selected = kingdomIds.includes(kingdom.id);
                     const cellText = unavailable

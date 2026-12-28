@@ -1,10 +1,17 @@
-import React, { useCallback } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import RegionsLoadTable from "./RegionsLoadTable";
+import SelectiveLoadPopup from "./SelectiveLoadPopup";
 import {
   cancelGbifExternalLoad,
   cancelInatExternalLoad
 } from "../externalSources/externalSourcesLoadManager";
+import { EXTERNAL_REGIONS } from "../externalSources/regions";
 import PanelHint from "./PanelHint";
+import {
+  LOAD_LAYER_DEST,
+  LoadDestinationBudget,
+  isExternalLoadDestination
+} from "./LoadDestinationSelect";
 import "../styles/RegionsLoadPopup.css";
 import "../styles/GbifPanel.css";
 
@@ -25,6 +32,9 @@ export default function RegionsLoadPopup({
   unmatchedLabels = [],
   onTempLayersChange
 }) {
+  const [destination, setDestination] = useState(LOAD_LAYER_DEST.EXTERNAL);
+  const [selectedRegionId, setSelectedRegionId] = useState(null);
+
   const handleClose = useCallback(() => {
     onClose?.();
   }, [onClose]);
@@ -34,12 +44,19 @@ export default function RegionsLoadPopup({
     cancelInatExternalLoad();
   }, []);
 
+  const regionList = Array.isArray(focusRegions) ? focusRegions : EXTERNAL_REGIONS;
+  const selectedRegion = useMemo(
+    () => regionList.find((region) => region.id === selectedRegionId) || null,
+    [regionList, selectedRegionId]
+  );
+
   if (!open) {
     return null;
   }
 
   const seriesLabel =
     loadSnapshot?.gbif?.seriesLabel || loadSnapshot?.inat?.seriesLabel || null;
+  const showBudget = !isExternalLoadDestination(destination);
 
   return (
     <div className="regions-load-overlay" onClick={handleClose}>
@@ -59,7 +76,10 @@ export default function RegionsLoadPopup({
         >
           ×
         </button>
-        <h3 className="regions-load-title">Регионы России</h3>
+        <div className="regions-load-header">
+          <h3 className="regions-load-title">Регионы России</h3>
+          {showBudget ? <LoadDestinationBudget /> : null}
+        </div>
         <PanelHint>
           {Array.isArray(focusRegions) && focusRegions.length > 0
             ? `Показаны выбранные субъекты (${focusRegions.length}). Кликайте по числам царств, затем «Загрузить».`
@@ -99,7 +119,37 @@ export default function RegionsLoadPopup({
           regions={focusRegions}
           spatialByRegionId={spatialByRegionId}
           onTempLayersChange={onTempLayersChange}
+          destination={destination}
+          onDestinationChange={setDestination}
+          selectedRegionId={selectedRegionId}
+          onSelectedRegionChange={setSelectedRegionId}
         />
+
+        {selectedRegion ? (
+          <SelectiveLoadPopup
+            key={selectedRegion.id}
+            embedded
+            hideDestination
+            open
+            map={map}
+            loading={loading}
+            loadSnapshot={loadSnapshot}
+            loadError={null}
+            onLoadError={onLoadError}
+            onTempLayersChange={onTempLayersChange}
+            focusRegions={[selectedRegion]}
+            spatialByRegionId={spatialByRegionId}
+            destination={destination}
+            onDestinationChange={setDestination}
+          />
+        ) : (
+          <div className="regions-load-selective">
+            <h4 className="regions-load-section-title">Выборочная загрузка</h4>
+            <PanelHint>
+              Выберите регион в таблице — поиск и загрузка таксонов будут только по нему.
+            </PanelHint>
+          </div>
+        )}
       </div>
     </div>
   );

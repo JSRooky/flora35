@@ -7,11 +7,13 @@ import { getRedBookFeatures } from "../components/addRedBookLayer";
 import { expandFindingsToFeatures } from "./expandFindings";
 import { mergeSpeciesCollections } from "./mergeSpeciesCollections";
 import localPointsCollection from "./points.json";
+import localDemoCollection from "./demo.json";
 import localUserpointsCollection from "./userpoints.json";
 
 export const DATA_SOURCE_MODES = {
   NONE: "none",
   ALL: "all",
+  DEMO: "demo",
   POINTS: "points",
   USERPOINTS: "userpoints",
   EXTERNAL: "external",
@@ -27,6 +29,11 @@ export const DATA_SOURCE_OPTIONS = [
     value: DATA_SOURCE_MODES.NONE,
     label: "Не выбран",
     title: "Карта без слоя данных"
+  },
+  {
+    value: DATA_SOURCE_MODES.DEMO,
+    label: "Демонстрационный",
+    title: "Демонстрационные находки (findings)"
   },
   {
     value: DATA_SOURCE_MODES.POINTS,
@@ -61,7 +68,7 @@ export const DATA_SOURCE_OPTIONS = [
   {
     value: DATA_SOURCE_MODES.ALL,
     label: "Все локальные",
-    title: "Проверенные и пользовательские данные",
+    title: "Демонстрационные, проверенные и пользовательские данные",
     hidden: true
   }
 ];
@@ -72,13 +79,14 @@ export const VISIBLE_DATA_SOURCE_OPTIONS = DATA_SOURCE_OPTIONS.filter(
 );
 
 /** Слой данных при открытии карты. */
-export const DEFAULT_DATA_SOURCE_MODE = DATA_SOURCE_MODES.NONE;
+export const DEFAULT_DATA_SOURCE_MODE = DATA_SOURCE_MODES.DEMO;
 
 const EMPTY_SPECIES_COLLECTION = {
   type: "SpeciesCollection",
   species: []
 };
 
+let demoCollection = EMPTY_SPECIES_COLLECTION;
 let pointsCollection = EMPTY_SPECIES_COLLECTION;
 let userpointsCollection = EMPTY_SPECIES_COLLECTION;
 let dataSourceFilter = DEFAULT_DATA_SOURCE_MODE;
@@ -123,7 +131,8 @@ export function getFeatureCacheVersion() {
   return featureCacheVersion;
 }
 
-function applyFirestoreCollections({ points, userpoints }) {
+function applyFirestoreCollections({ demo, points, userpoints }) {
+  demoCollection = demo;
   pointsCollection = points;
   userpointsCollection = userpoints;
   invalidateFeatureCaches();
@@ -131,6 +140,7 @@ function applyFirestoreCollections({ points, userpoints }) {
 
 /** Локальный JSON — запасной источник, если Firebase не настроен. */
 function applyLocalJsonCollections() {
+  demoCollection = localDemoCollection;
   pointsCollection = localPointsCollection;
   userpointsCollection = localUserpointsCollection;
   invalidateFeatureCaches();
@@ -155,14 +165,14 @@ export function getDataSourceFilter() {
 }
 
 /**
- * Загружает проверенные (findings) и пользовательские (user_submissions)
- * точки из Firestore. Без Firebase — подставляет локальные JSON.
+ * Загружает демонстрационные и проверенные (findings) и пользовательские
+ * (user_submissions) точки из Firestore. Без Firebase — подставляет локальные JSON.
  * @returns {Promise<boolean>}
  */
 export function initLocationsFromFirestore() {
   if (!isFirebaseConfigured()) {
     console.warn(
-      "Firebase is not configured — using local points.json and userpoints.json. " +
+      "Firebase is not configured — using local demo.json, points.json and userpoints.json. " +
         "Add REACT_APP_FIREBASE_* to flora/.env.local to load from Firestore."
     );
     applyLocalJsonCollections();
@@ -178,7 +188,7 @@ export function initLocationsFromFirestore() {
       .catch((error) => {
         locationsInitPromise = null;
         console.warn("Failed to load locations from Firestore:", error);
-        console.warn("Falling back to local points.json and userpoints.json.");
+        console.warn("Falling back to local demo.json, points.json and userpoints.json.");
         applyLocalJsonCollections();
         return false;
       });
@@ -207,12 +217,14 @@ export function refreshLocationsFromFirestore() {
 
 /** Всегда возвращает объединённую локальную коллекцию (для подсказок при вводе). */
 export function getAllSpeciesCollection() {
-  return mergeSpeciesCollections(pointsCollection, userpointsCollection);
+  return mergeSpeciesCollections(demoCollection, pointsCollection, userpointsCollection);
 }
 
 /** Возвращает коллекцию с учётом текущего фильтра источника данных. */
 export function getSpeciesCollection() {
   switch (dataSourceFilter) {
+    case DATA_SOURCE_MODES.DEMO:
+      return demoCollection;
     case DATA_SOURCE_MODES.POINTS:
       return pointsCollection;
     case DATA_SOURCE_MODES.USERPOINTS:
@@ -350,6 +362,10 @@ export function isFindingInDataSource(findingId, mode) {
   switch (mode) {
     case DATA_SOURCE_MODES.NONE:
       return false;
+    case DATA_SOURCE_MODES.DEMO:
+      return expandFindingsToFeatures(demoCollection).features.some((feature) =>
+        featureMatchesFindingId(feature, findingId)
+      );
     case DATA_SOURCE_MODES.POINTS:
       return expandFindingsToFeatures(pointsCollection).features.some((feature) =>
         featureMatchesFindingId(feature, findingId)
@@ -379,7 +395,7 @@ export function isFindingInDataSource(findingId, mode) {
       );
     case DATA_SOURCE_MODES.ALL:
     default:
-      // «Все локальные» — только проверенные и пользовательские точки.
+      // «Все локальные» — демонстрационные, проверенные и пользовательские точки.
       return expandFindingsToFeatures(getAllSpeciesCollection()).features.some((feature) =>
         featureMatchesFindingId(feature, findingId)
       );

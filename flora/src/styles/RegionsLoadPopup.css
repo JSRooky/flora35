@@ -18,8 +18,8 @@
   width: min(640px, calc(100vw - 32px));
   max-width: min(640px, calc(100vw - 32px));
   min-width: 0;
-  max-height: min(90vh, 760px);
-  overflow: hidden;
+  max-height: min(92vh, 900px);
+  overflow: auto;
   padding: 12px 14px 14px;
   border: 1px solid var(--regions-load-accent-border);
   border-radius: 10px;
@@ -61,10 +61,41 @@
   color: #222;
 }
 
+.regions-load-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-right: 28px;
+}
+
 .regions-load-title {
-  margin: 0 28px 0 0;
+  margin: 0;
   font-size: 16px;
   color: #333;
+}
+
+.regions-load-header .load-destination-budget {
+  flex: 0 1 auto;
+  max-width: 58%;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.regions-load-section-title {
+  margin: 0;
+  font-size: 14px;
+  color: #333;
+}
+
+.regions-load-selective {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding-top: 4px;
+  border-top: 1px solid rgba(13, 148, 136, 0.18);
 }
 
 .regions-load-hint {
@@ -585,6 +616,27 @@
 }
 
 .regions-load-table-row--loaded th {
+  color: var(--regions-load-accent);
+}
+
+.regions-load-table-row--selected {
+  background: rgba(13, 148, 136, 0.08);
+}
+
+.regions-load-region-select {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.regions-load-region-select:hover {
   color: var(--regions-load-accent);
 }
 

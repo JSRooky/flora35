@@ -17,6 +17,7 @@ import { resolveFeatureRegnum } from "../gbif/taxonFilters";
 import { buildSharePointUrl, copyTextToClipboard } from "./sharePointLink";
 import { getOverlayEntry, getOverlayRussianName } from "../names/nameRuCache";
 import "../styles/FeaturePopup.css";
+import "../styles/MapDisplayPanel.css";
 import { CheckIcon, CopyIcon, ShareIcon, TrashIcon } from "../images/buttons";
 
 // Служебные поля, добавленные слоем карты; не показываем в списке свойств.
@@ -188,7 +189,11 @@ export default function FeaturePopup({
   onApplyRussianName,
   onClearRussianName,
   onMinimize,
-  onClose
+  onClose,
+  showPointPopup = false,
+  onShowPointPopupChange,
+  popupFilters = false,
+  onPopupFiltersChange
 }) {
   const [showImages, setShowImages] = useState(false);
   const [showSpeciesDescription, setShowSpeciesDescription] = useState(false);
@@ -787,6 +792,34 @@ export default function FeaturePopup({
                 )}
               </>
             ) : null}
+
+            <div className="feature-popup-display-options">
+              <label
+                className="map-display-switch"
+                title="Показывать компактную карточку у выбранной точки на карте."
+              >
+                <input
+                  type="checkbox"
+                  checked={showPointPopup}
+                  onChange={(event) => onShowPointPopupChange?.(event.target.checked)}
+                />
+                <span className="map-display-switch-slider" />
+                <span className="map-display-switch-label">Показывать popup</span>
+              </label>
+              <label
+                className={`map-display-switch${showPointPopup ? "" : " map-display-switch--disabled"}`}
+                title="Показывать в popup те же переключатели фильтров, что в панели «О точке»."
+              >
+                <input
+                  type="checkbox"
+                  checked={popupFilters}
+                  disabled={!showPointPopup}
+                  onChange={(event) => onPopupFiltersChange?.(event.target.checked)}
+                />
+                <span className="map-display-switch-slider" />
+                <span className="map-display-switch-label">Фильтры в popup</span>
+              </label>
+            </div>
           </div>
         )}
         <ModuleHelpPanel sectionId={MODULE_IDS.FEATURE} open={helpOpen} />

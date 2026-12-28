@@ -11,6 +11,7 @@ const MAP_PROPERTY_KEYS = [
   "found_year",
   "gbif_key",
   "inat_id",
+  "finding_id",
   "id",
   "source",
   "name_latin",

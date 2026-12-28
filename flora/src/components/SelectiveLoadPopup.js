@@ -155,7 +155,11 @@ export default function SelectiveLoadPopup({
   onSaveToRegionTempLayer,
   focusRegions = null,
   spatialByRegionId = null,
-  unmatchedLabels = []
+  unmatchedLabels = [],
+  embedded = false,
+  hideDestination = false,
+  destination: destinationProp,
+  onDestinationChange
 }) {
   const [source, setSource] = useState(SOURCE_GBIF);
   const [mode, setMode] = useState(TAXON_LOAD_MODES.SPECIES);
@@ -174,9 +178,11 @@ export default function SelectiveLoadPopup({
   const [busyRegionId, setBusyRegionId] = useState(null);
   const [datasetRevision, setDatasetRevision] = useState(0);
   const [sourcesLoading, setSourcesLoading] = useState(() => isExternalSourcesLoadActive());
-  const [destination, setDestination] = useState(() =>
+  const [destinationState, setDestinationState] = useState(() =>
     onSaveToRegionTempLayer ? overlayPlaqueKey() || LOAD_LAYER_DEST.NEW : LOAD_LAYER_DEST.NEW
   );
+  const destination = destinationProp ?? destinationState;
+  const setDestination = onDestinationChange ?? setDestinationState;
   const searchAbortRef = useRef(null);
   const createdPlaqueKeyRef = useRef("");
 
@@ -608,7 +614,7 @@ export default function SelectiveLoadPopup({
     sourcesLoading
   ]);
 
-  if (!open) {
+  if (!open && !embedded) {
     return null;
   }
 
@@ -618,46 +624,51 @@ export default function SelectiveLoadPopup({
   const loadBusy = Boolean(busyRegionId) || sourcesLoading || loading;
   const canLoad =
     Boolean(map) && Boolean(resolvedTaxon) && searchStatus === "ready" && !loadBusy;
+  const regionScopeHint =
+    Array.isArray(focusRegions) && focusRegions.length === 1
+      ? `Поиск и загрузка только по региону «${focusRegions[0].label}».`
+      : Array.isArray(focusRegions) && focusRegions.length > 0
+        ? `Фильтр регионов включён: ${focusRegions.length} субъект(ов) с карты.`
+        : null;
 
-  return (
-    <div className="regions-load-overlay" onClick={handleClose}>
-      <div
-        className={
-          showTable
-            ? "regions-load-dialog selective-load-dialog selective-load-dialog--results"
-            : "regions-load-dialog selective-load-dialog"
-        }
-        role="dialog"
-        aria-modal="true"
-        aria-label="Выборочная загрузка"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <button
-          type="button"
-          className="regions-load-close"
-          onClick={handleClose}
-          aria-label="Закрыть"
-          title="Закрыть"
-        >
-          ×
-        </button>
-        <h3 className="regions-load-title">Выборочная загрузка</h3>
-        {Array.isArray(focusRegions) && focusRegions.length > 0 ? (
+  const content = (
+    <>
+        {embedded ? (
+          <h4 className="regions-load-section-title">Выборочная загрузка</h4>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="regions-load-close"
+              onClick={handleClose}
+              aria-label="Закрыть"
+              title="Закрыть"
+            >
+              ×
+            </button>
+            <h3 className="regions-load-title">Выборочная загрузка</h3>
+          </>
+        )}
+        {regionScopeHint ? (
           <PanelHint>
-            Фильтр регионов включён: {focusRegions.length} субъект(ов) с карты.
-            Выберите слой ниже — сюда попадут точки.
+            {regionScopeHint}
+            {!embedded && Array.isArray(focusRegions) && focusRegions.length > 0
+              ? " Выберите слой ниже — сюда попадут точки."
+              : ""}
             {unmatchedLabels.length > 0
               ? ` Не сопоставлены: ${unmatchedLabels.join(", ")}.`
               : ""}
           </PanelHint>
         ) : null}
 
+        {hideDestination ? null : (
         <LoadDestinationSelect
           value={destination}
           onChange={setDestination}
           source={source}
           disabled={loadBusy}
         />
+        )}
 
         <div className="selective-load-toolbar">
           <TaxonLoadPicker
@@ -926,6 +937,27 @@ export default function SelectiveLoadPopup({
             </div>
           </div>
         ) : null}
+    </>
+  );
+
+  if (embedded) {
+    return <div className="regions-load-selective">{content}</div>;
+  }
+
+  return (
+    <div className="regions-load-overlay" onClick={handleClose}>
+      <div
+        className={
+          showTable
+            ? "regions-load-dialog selective-load-dialog selective-load-dialog--results"
+            : "regions-load-dialog selective-load-dialog"
+        }
+        role="dialog"
+        aria-modal="true"
+        aria-label="Выборочная загрузка"
+        onClick={(event) => event.stopPropagation()}
+      >
+        {content}
       </div>
     </div>
   );

@@ -1,12 +1,13 @@
 import { DEFAULT_SPECIES_DESCRIPTION_MD } from "../locations/defaultSpeciesDescription.js";
 
-/** Коллекция Firestore для проверенных точек карты (из points.json). */
+/** Коллекция Firestore для демонстрационных и проверенных точек карты. */
 export const FINDINGS_COLLECTION = "findings";
 
 /** Коллекция Firestore для пользовательских отправок (форма «Ввод данных»). */
 export const SUBMISSIONS_COLLECTION = "user_submissions";
 
 export const LOCATION_DATASETS = {
+  DEMO: "demo",
   POINTS: "points",
   USERPOINTS: "userpoints"
 };
@@ -208,8 +209,9 @@ export function submissionDocsToSpeciesCollection(docs) {
   };
 }
 
-/** Разделяет документы findings на две коллекции по полю dataset. */
+/** Разделяет документы findings на коллекции по полю dataset. */
 export function splitFindingDocsByDataset(docs) {
+  const demoDocs = [];
   const pointsDocs = [];
   const userpointsDocs = [];
 
@@ -220,12 +222,18 @@ export function splitFindingDocsByDataset(docs) {
       return;
     }
 
+    if (record?.dataset === LOCATION_DATASETS.DEMO) {
+      demoDocs.push(doc);
+      return;
+    }
+
     if (record?.dataset === LOCATION_DATASETS.POINTS) {
       pointsDocs.push(doc);
     }
   });
 
   return {
+    demo: findingDocsToSpeciesCollection(demoDocs, LOCATION_DATASETS.DEMO),
     points: findingDocsToSpeciesCollection(pointsDocs, LOCATION_DATASETS.POINTS),
     userpoints: findingDocsToSpeciesCollection(userpointsDocs, LOCATION_DATASETS.USERPOINTS)
   };
