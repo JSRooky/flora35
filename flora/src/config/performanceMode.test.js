@@ -5,7 +5,8 @@ import {
   isLowPerformanceMode,
   loadPerformanceMode,
   normalizePerformanceMode,
-  savePerformanceMode
+  savePerformanceMode,
+  shouldEnableLowPerformanceFromFrames
 } from "./performanceMode";
 
 describe("performanceMode", () => {
@@ -44,5 +45,16 @@ describe("performanceMode", () => {
     expect(isLowPerformanceMode(PERFORMANCE_MODES.LOW)).toBe(true);
     expect(isLowPerformanceMode(PERFORMANCE_MODES.AUTO)).toBe(false);
     expect(isLowPerformanceMode(undefined)).toBe(false);
+  });
+
+  test("включает облегчённый режим только после устойчивой серии медленных кадров", () => {
+    const fast = Array.from({ length: 90 }, () => 16);
+    const mixed = Array.from({ length: 90 }, (_, index) => (index < 40 ? 36 : 16));
+    const slow = Array.from({ length: 90 }, () => 36);
+
+    expect(shouldEnableLowPerformanceFromFrames(fast)).toBe(false);
+    expect(shouldEnableLowPerformanceFromFrames(mixed)).toBe(false);
+    expect(shouldEnableLowPerformanceFromFrames(slow.slice(0, 40))).toBe(false);
+    expect(shouldEnableLowPerformanceFromFrames(slow)).toBe(true);
   });
 });
