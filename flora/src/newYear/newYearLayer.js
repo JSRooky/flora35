@@ -2,8 +2,6 @@ import mapboxgl from "mapbox-gl/dist/mapbox-gl-csp";
 import {
   getMeanCivilTwilightLongitudeSpan,
   getNewYearFrontLongitude,
-  getNewYearPreviewDate,
-  getNewYearPreviewEventYear,
   hasNewYearFrontPassedLongitude,
   isNewYearLayerActive,
   isNewYearPlaceOnNightSide,
@@ -22,13 +20,6 @@ import {
 import placesData from "./newYearPlaces.json";
 import { createSpeciesPanel, createTreeBalloonContent } from "./newYearTreeCard";
 import { russianPlaceName } from "./newYearPlaceNames";
-import { shouldUseNewYearPreviewClock } from "./newYearMode";
-import {
-  ensureNewYearClockConfigured,
-  getNewYearClockDate,
-  isNewYearClockAccelerated,
-  subscribeNewYearClock
-} from "./newYearClock";
 import {
   FIREWORKS_SHOW_MS,
   cityFireworksScreenRect,
@@ -545,20 +536,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     },
     layout: { visibility: "none" }
   });
-  const previewMode = shouldUseNewYearPreviewClock();
-  const previewStartedAt = Date.now();
-  const previewEventYear = previewMode
-    ? getNewYearPreviewEventYear(new Date(previewStartedAt))
-    : null;
-  if (!previewMode) {
-    ensureNewYearClockConfigured();
-  }
-  const getCurrentDate = () => {
-    if (previewMode) {
-      return getNewYearPreviewDate(previewEventYear, Date.now() - previewStartedAt);
-    }
-    return getNewYearClockDate();
-  };
+  const getCurrentDate = () => new Date();
   const mobileLayout = isNewYearMobileDevice();
   applyNewYearMobileDataset(mobileLayout);
   const newYearPlayer = createNewYearPlayer({
@@ -597,7 +575,6 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   document.addEventListener("pointerdown", unlockNewYearAudio, true);
   let currentDate = getCurrentDate();
   let lastUpdateMinute = null;
-  let lastUpdateSecond = null;
   let wasVisible = null;
   let originalCamera = null;
   let cameraChangedByUser = false;
@@ -1992,7 +1969,6 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   const update = (date = getCurrentDate()) => {
     currentDate = date;
     lastUpdateMinute = Math.floor(date.getTime() / 60_000);
-    lastUpdateSecond = Math.floor(date.getTime() / 1_000);
     const visible = isNewYearLayerActive(currentDate);
     newYearPlayer.setVisible(visible);
     if (visible) {
@@ -2040,8 +2016,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       wasVisible = visible;
     }
 
-    // В превью ёлки красятся по прохождению границы, иначе по местной полуночи.
-    allPlaces = makePlacesFeatureCollection(currentDate, { colorByFront: previewMode });
+    allPlaces = makePlacesFeatureCollection(currentDate);
     treeLayerVisible = true;
     regionFillVisible = true;
     publishPlaces();
@@ -2147,30 +2122,18 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   const timer = window.setInterval(() => {
     const date = getCurrentDate();
     const minute = Math.floor(date.getTime() / 60_000);
-    const second = Math.floor(date.getTime() / 1_000);
     if (
       shouldRefreshNewYearLayer({
-        previewMode: previewMode || isNewYearClockAccelerated(),
-        frontIsMoving: getNewYearFrontLongitude(date) !== null,
         minuteChanged: minute !== lastUpdateMinute,
-        secondChanged: second !== lastUpdateSecond,
         visibilityChanged: isNewYearLayerActive(date) !== wasVisible
       })
     ) {
       update(date);
     }
   }, CHECK_INTERVAL_MS);
-  const unsubscribeClock = previewMode
-    ? () => {}
-    : subscribeNewYearClock(() => {
-        if (!disposed) {
-          update(getCurrentDate());
-        }
-      });
 
   return () => {
     disposed = true;
-    unsubscribeClock();
     coverObserver?.disconnect();
     perfObserver?.disconnect();
     window.clearInterval(timer);

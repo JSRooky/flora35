@@ -1,30 +1,14 @@
 const MOBILE_UA =
   /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile/i;
 
-function readSearchFlag(search, name) {
-  const query = typeof search === "string" ? search : "";
-  const normalized = query.startsWith("?") ? query.slice(1) : query;
-  return new URLSearchParams(normalized).get(name);
-}
-
 /**
  * Мобильный новогодний интерфейс: телефон или планшет, либо узкий сенсорный экран.
- * `?newYearMobile=1` и `?newYearMobile=0` принудительно включают и выключают режим.
  */
 export function isNewYearMobileDevice({
   userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "",
   maxTouchPoints = typeof navigator !== "undefined" ? navigator.maxTouchPoints : 0,
-  matchMedia = typeof window !== "undefined" ? window.matchMedia?.bind(window) : null,
-  search = typeof window !== "undefined" ? window.location.search : ""
+  matchMedia = typeof window !== "undefined" ? window.matchMedia?.bind(window) : null
 } = {}) {
-  const flag = readSearchFlag(search, "newYearMobile");
-  if (flag === "1") {
-    return true;
-  }
-  if (flag === "0") {
-    return false;
-  }
-
   if (MOBILE_UA.test(userAgent)) {
     return true;
   }

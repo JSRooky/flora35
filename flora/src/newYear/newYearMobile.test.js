@@ -7,26 +7,17 @@ import {
 } from "./newYearMobile";
 
 describe("New Year mobile layout", () => {
-  test("detects phones and can be forced from the query string", () => {
+  test("detects phones and leaves desktop on the regular layout", () => {
     expect(
       isNewYearMobileDevice({
-        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
-        search: ""
+        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"
       })
     ).toBe(true);
     expect(
       isNewYearMobileDevice({
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         maxTouchPoints: 0,
-        matchMedia: () => ({ matches: false }),
-        search: ""
-      })
-    ).toBe(false);
-    expect(isNewYearMobileDevice({ search: "?newYearMobile=1", userAgent: "Desktop" })).toBe(true);
-    expect(
-      isNewYearMobileDevice({
-        search: "?newYearMobile=0",
-        userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"
+        matchMedia: () => ({ matches: false })
       })
     ).toBe(false);
   });

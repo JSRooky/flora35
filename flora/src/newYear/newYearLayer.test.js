@@ -4,13 +4,9 @@ import {
   getEveningTwilightLongitude,
   getMeanCivilTwilightLongitudeSpan,
   getNewYearFrontLongitude,
-  getNewYearPreviewDate,
-  getNewYearPreviewEventYear,
-  getNewYearRealtimeTestDate,
   hasCelebratedNewYear,
   isNewYearLayerActive,
   isNewYearPlaceOnNightSide,
-  NEW_YEAR_PREVIEW_DURATION_MS,
   shouldRefreshNewYearLayer
 } from "./newYearTime";
 import placesData from "./newYearPlaces.json";
@@ -23,32 +19,23 @@ import {
 import { getNightMapClipPath, getNightMapMaskImage, getTwilightBlurPx } from "./newYearMapSplit";
 
 describe("New Year map layer schedule", () => {
-  test("moves the real-time boundary once a minute and keeps preview updates every second", () => {
+  test("moves the real-time boundary once a minute", () => {
     expect(
       shouldRefreshNewYearLayer({
-        previewMode: false,
-        frontIsMoving: true,
         minuteChanged: false,
-        secondChanged: true,
         visibilityChanged: false
       })
     ).toBe(false);
     expect(
       shouldRefreshNewYearLayer({
-        previewMode: false,
-        frontIsMoving: true,
         minuteChanged: true,
-        secondChanged: true,
         visibilityChanged: false
       })
     ).toBe(true);
     expect(
       shouldRefreshNewYearLayer({
-        previewMode: true,
-        frontIsMoving: true,
         minuteChanged: false,
-        secondChanged: true,
-        visibilityChanged: false
+        visibilityChanged: true
       })
     ).toBe(true);
   });
@@ -105,32 +92,6 @@ describe("New Year map layer schedule", () => {
     expect(petropavlovsk(before).properties.afterNewYear).toBe(false);
     expect(petropavlovsk(places).properties.afterNewYear).toBe(true);
     expect(moscow.properties.afterNewYear).toBe(false);
-  });
-
-  test("maps an ordinary day onto 31 December and keeps the real clock speed", () => {
-    const realNow = new Date("2026-12-22T14:38:00.250Z");
-    const later = new Date("2026-12-22T14:40:00.250Z");
-    const testNow = getNewYearRealtimeTestDate(realNow);
-    const testLater = getNewYearRealtimeTestDate(later);
-
-    expect(testNow.toISOString()).toBe("2026-12-31T14:38:00.250Z");
-    expect(testLater.getTime() - testNow.getTime()).toBe(later.getTime() - realNow.getTime());
-    expect(isNewYearLayerActive(testNow)).toBe(true);
-    expect(formatPlaceLocalTime(testNow, "Europe/Moscow")).toBe("17:38");
-  });
-
-  test("simulates the full New Year sweep in preview mode", () => {
-    const eventYear = getNewYearPreviewEventYear(new Date("2026-12-14T09:00:00Z"));
-    const start = getNewYearPreviewDate(eventYear, 0);
-    const middle = getNewYearPreviewDate(eventYear, NEW_YEAR_PREVIEW_DURATION_MS / 2);
-    const end = getNewYearPreviewDate(eventYear, NEW_YEAR_PREVIEW_DURATION_MS);
-
-    expect(eventYear).toBe(2027);
-    expect(start.toISOString()).toBe("2026-12-31T04:00:00.000Z");
-    expect(isNewYearLayerActive(start)).toBe(true);
-    expect(getNewYearFrontLongitude(middle)).not.toBeNull();
-    expect(getNewYearFrontLongitude(end)).toBeNull();
-    expect(hasCelebratedNewYear(end, "Europe/Kaliningrad")).toBe(true);
   });
 
   test("places icons at regional centers and every other settlement", () => {

@@ -1,5 +1,5 @@
 import placesData from "./newYearPlaces.json";
-import { hasCelebratedNewYear, hasNewYearFrontPassedLongitude } from "./newYearTime";
+import { hasCelebratedNewYear } from "./newYearTime";
 
 /** Стабильный множитель размера иконки города в диапазоне 0.9…1.1. */
 export function treeIconScaleForPlace(name) {
@@ -63,7 +63,7 @@ export function filterPlacesForMapView(
   };
 }
 
-export function makePlacesFeatureCollection(date, { colorByFront = false } = {}) {
+export function makePlacesFeatureCollection(date) {
   const shownPlaces = placesData.places;
 
   return {
@@ -73,11 +73,7 @@ export function makePlacesFeatureCollection(date, { colorByFront = false } = {})
       // Mapbox отдаёт в queryRenderedFeatures только числовой id.
       id: index,
       properties: {
-        // В тестовом режиме ёлка зажигается, как только граница проходит её долготу.
-        // В обычном — только в местную полночь.
-        afterNewYear: colorByFront
-          ? hasNewYearFrontPassedLongitude(date, place.coordinates[0])
-          : hasCelebratedNewYear(date, place.timeZone),
+        afterNewYear: hasCelebratedNewYear(date, place.timeZone),
         regionalCenter: place.regionalCenter,
         small: !place.regionalCenter,
         iconScale: treeIconScaleForPlace(place.name)

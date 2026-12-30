@@ -9,7 +9,6 @@ import {
 } from "./newYearPreload";
 import {
   NEW_YEAR_WELCOME_STORAGE_KEY,
-  isNewYearSplashTestMode,
   mountNewYearScreens,
   mountNewYearSplash,
   newYearScreenAssetUrl,
@@ -96,8 +95,7 @@ describe("New Year preload", () => {
     await welcomeDone;
 
     expect(window.localStorage.getItem(NEW_YEAR_WELCOME_STORAGE_KEY)).toBe("1");
-    expect(shouldShowNewYearWelcome({ forceEveryVisit: false })).toBe(false);
-    expect(shouldShowNewYearWelcome({ forceEveryVisit: true })).toBe(true);
+    expect(shouldShowNewYearWelcome()).toBe(false);
     expect(document.querySelector(".new-year-welcome-backdrop").hidden).toBe(true);
     expect(document.documentElement.dataset.floraNewYearWelcome).toBeUndefined();
     expect(document.documentElement.dataset.floraNewYearCover).toBe("open");
@@ -105,17 +103,9 @@ describe("New Year preload", () => {
     expect(document.documentElement.dataset.floraNewYearCover).toBeUndefined();
   });
 
-  test("shows welcome again on every visit in splash test mode", () => {
+  test("keeps welcome hidden after the first visit", () => {
     window.localStorage.setItem(NEW_YEAR_WELCOME_STORAGE_KEY, "1");
-    expect(shouldShowNewYearWelcome({ forceEveryVisit: false })).toBe(false);
-    expect(shouldShowNewYearWelcome({ forceEveryVisit: true })).toBe(true);
-    expect(isNewYearSplashTestMode({ search: "?newYearEve=1", envPreview: undefined, envTestEve: undefined })).toBe(
-      true
-    );
-    expect(isNewYearSplashTestMode({ search: "", envPreview: undefined, envTestEve: "1" })).toBe(true);
-    expect(isNewYearSplashTestMode({ search: "?newYearEve=0", envPreview: undefined, envTestEve: "1" })).toBe(
-      false
-    );
+    expect(shouldShowNewYearWelcome()).toBe(false);
   });
 
   test("locks map interactions while welcome is open", () => {

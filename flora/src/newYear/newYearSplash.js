@@ -1,8 +1,3 @@
-import {
-  isNewYearModeForced,
-  isNewYearPreviewEnabled,
-  isNewYearTestEveEnabled
-} from "./newYearMode";
 import { subscribeNewYearPreload } from "./newYearPreload";
 import {
   createWelcomeSnowBackdrop,
@@ -58,22 +53,8 @@ export function markNewYearWelcomeSeen() {
   }
 }
 
-export function isNewYearSplashTestMode({
-  search,
-  envPreview,
-  envTestEve
-} = {}) {
-  return (
-    isNewYearPreviewEnabled(search, envPreview) ||
-    isNewYearModeForced(search) ||
-    isNewYearTestEveEnabled(search, envTestEve)
-  );
-}
-
-export function shouldShowNewYearWelcome({
-  forceEveryVisit = isNewYearSplashTestMode()
-} = {}) {
-  return forceEveryVisit || !hasSeenNewYearWelcome();
+export function shouldShowNewYearWelcome() {
+  return !hasSeenNewYearWelcome();
 }
 
 function screenImage(screen, file, className, publicUrl, { lazy = false } = {}) {

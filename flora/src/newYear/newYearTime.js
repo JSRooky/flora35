@@ -1,6 +1,5 @@
 const MOSCOW_TIME_ZONE = "Europe/Moscow";
 const HOUR_MS = 60 * 60 * 1000;
-export const NEW_YEAR_PREVIEW_DURATION_MS = 5 * 60 * 1000;
 /** Стандартный закат с рефракцией: солнце на −0,83°. */
 const SUNSET_ALTITUDE_DEG = -0.833;
 /** Конец гражданских сумерек: солнце на −6°. */
@@ -179,41 +178,6 @@ function getNewYearEventYear(date) {
   return moscowDate.month === 12 ? moscowDate.year + 1 : moscowDate.year;
 }
 
-export function getNewYearPreviewEventYear(date) {
-  const { year, month, day, hour } = getZonedDateParts(date, MOSCOW_TIME_ZONE);
-  return month === 1 && day === 1 && hour < 8 ? year : year + 1;
-}
-
-export function getNewYearPreviewDate(eventYear, elapsedMs) {
-  const newYearUtc = Date.UTC(eventYear, 0, 1);
-  // От заката на востоке России до полуночи в Калининграде.
-  const start = newYearUtc - 20 * HOUR_MS;
-  const end = newYearUtc - 2 * HOUR_MS;
-  const progress = Math.min(Math.max(elapsedMs / NEW_YEAR_PREVIEW_DURATION_MS, 0), 1);
-
-  return new Date(start + (end - start) * progress);
-}
-
-/**
- * Тестовые часы: календарь уже 31 декабря, а время суток и ход минут
- * совпадают с настоящими московскими часами.
- */
-export function getNewYearRealtimeTestDate(realDate = new Date()) {
-  const parts = getZonedDateParts(realDate, MOSCOW_TIME_ZONE);
-  const eventYear = getNewYearPreviewEventYear(realDate);
-  const hour = parts.hour === 24 ? 0 : parts.hour;
-  const utcMs = zonedWallTimeToUtcMs(
-    eventYear - 1,
-    12,
-    31,
-    hour,
-    parts.minute,
-    parts.second || 0,
-    MOSCOW_TIME_ZONE
-  );
-  return new Date(utcMs + realDate.getMilliseconds());
-}
-
 export function isNewYearLayerActive(date) {
   const { month, day, hour, minute } = getZonedDateParts(date, MOSCOW_TIME_ZONE);
   const minuteOfDay = hour * 60 + minute;
@@ -244,21 +208,9 @@ export function hasNewYearFrontPassedLongitude(date, longitude) {
   return longitude >= front;
 }
 
-/**
- * В реальном времени граница дня и ночи сдвигается раз в минуту.
- * В ускоренном превью слой обновляется каждую секунду, пока граница едет.
- */
-export function shouldRefreshNewYearLayer({
-  previewMode,
-  frontIsMoving,
-  minuteChanged,
-  secondChanged,
-  visibilityChanged
-}) {
-  if (visibilityChanged || minuteChanged) {
-    return true;
-  }
-  return Boolean(previewMode && frontIsMoving && secondChanged);
+/** В реальном времени граница дня и ночи сдвигается раз в минуту. */
+export function shouldRefreshNewYearLayer({ minuteChanged, visibilityChanged }) {
+  return Boolean(visibilityChanged || minuteChanged);
 }
 
 /** Точка на ночной стороне карты: восточнее линии сумерек или уже после прохода по России. */
