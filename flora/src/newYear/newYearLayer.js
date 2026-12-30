@@ -219,6 +219,34 @@ function ensureRegionFillLayer(map, data = EMPTY_FEATURE_COLLECTION) {
   });
 }
 
+function decodeHtmlImage(image) {
+  if (typeof image.decode === "function") {
+    return image.decode().catch(() => {});
+  }
+  return Promise.resolve();
+}
+
+function rasterizeTreeImage(image) {
+  const canvas = document.createElement("canvas");
+  canvas.width = TREE_IMAGE_SIZE;
+  canvas.height = TREE_IMAGE_SIZE;
+  const context = canvas.getContext("2d");
+  if (!context) {
+    throw new Error("tree canvas");
+  }
+  context.drawImage(image, 0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE);
+  return canvas;
+}
+
+function canvasToHtmlImage(canvas) {
+  return new Promise((resolve, reject) => {
+    const raster = new Image();
+    raster.onload = () => resolve(raster);
+    raster.onerror = () => reject(new Error("tree raster"));
+    raster.src = canvas.toDataURL("image/png");
+  });
+}
+
 function loadTreeImage(map, imageId, url) {
   try {
     if (map.hasImage?.(imageId)) {
@@ -231,24 +259,32 @@ function loadTreeImage(map, imageId, url) {
   return new Promise((resolve) => {
     const image = new Image();
     image.onload = () => {
-      try {
-        if (!map.getStyle() || map.hasImage(imageId)) {
-          resolve();
-          return;
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = TREE_IMAGE_SIZE;
-        canvas.height = TREE_IMAGE_SIZE;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        context.drawImage(image, 0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE);
-        map.addImage(imageId, context.getImageData(0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE), {
-          pixelRatio: TREE_IMAGE_PIXEL_RATIO
-        });
-      } catch {
-        // Карта могла успеть уничтожиться, пока SVG грузился.
-      }
-      resolve();
+      decodeHtmlImage(image)
+        .then(() => {
+          if (!map.getStyle() || map.hasImage(imageId)) {
+            return null;
+          }
+          // ImageData 512×512 на части Android WebView рисуется чёрным квадратом.
+          // Mapbox стабильнее принимает уже готовый HTMLImageElement, как у снежинок.
+          return canvasToHtmlImage(rasterizeTreeImage(image));
+        })
+        .then((raster) => {
+          if (!raster) {
+            return;
+          }
+          try {
+            if (!map.getStyle() || map.hasImage(imageId)) {
+              return;
+            }
+            map.addImage(imageId, raster, {
+              pixelRatio: TREE_IMAGE_PIXEL_RATIO
+            });
+          } catch {
+            // Карта могла успеть уничтожиться, пока SVG грузился.
+          }
+        })
+        .catch(() => {})
+        .then(() => resolve());
     };
     image.onerror = () => resolve();
     image.src = url;
