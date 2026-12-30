@@ -123,6 +123,15 @@ function getTreeImageUrl(afterNewYear, small = false) {
   return resolveNewYearMediaUrl(`${publicUrl}/images/${fileName}`);
 }
 
+function getTreeMapImageUrl(afterNewYear, small = false) {
+  const publicUrl = process.env.PUBLIC_URL || "";
+  const colorVariant = afterNewYear ? "color" : "gray";
+  const fileName = small
+    ? `small-ny-tree-${colorVariant}.png`
+    : `new-year-tree-${colorVariant}.png`;
+  return resolveNewYearMediaUrl(`${publicUrl}/images/${fileName}`);
+}
+
 function regionWashLayerDefinition() {
   return {
     id: REGIONS_WASH_LAYER_ID,
@@ -219,35 +228,7 @@ function ensureRegionFillLayer(map, data = EMPTY_FEATURE_COLLECTION) {
   });
 }
 
-function decodeHtmlImage(image) {
-  if (typeof image.decode === "function") {
-    return image.decode().catch(() => {});
-  }
-  return Promise.resolve();
-}
-
-function rasterizeTreeImage(image) {
-  const canvas = document.createElement("canvas");
-  canvas.width = TREE_IMAGE_SIZE;
-  canvas.height = TREE_IMAGE_SIZE;
-  const context = canvas.getContext("2d");
-  if (!context) {
-    throw new Error("tree canvas");
-  }
-  context.drawImage(image, 0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE);
-  return canvas;
-}
-
-function canvasToHtmlImage(canvas) {
-  return new Promise((resolve, reject) => {
-    const raster = new Image();
-    raster.onload = () => resolve(raster);
-    raster.onerror = () => reject(new Error("tree raster"));
-    raster.src = canvas.toDataURL("image/png");
-  });
-}
-
-function loadTreeImage(map, imageId, url) {
+function loadTreeImage(map, imageId, url, { rasterizeSvg = false } = {}) {
   try {
     if (map.hasImage?.(imageId)) {
       return Promise.resolve();
@@ -259,32 +240,29 @@ function loadTreeImage(map, imageId, url) {
   return new Promise((resolve) => {
     const image = new Image();
     image.onload = () => {
-      decodeHtmlImage(image)
-        .then(() => {
-          if (!map.getStyle() || map.hasImage(imageId)) {
-            return null;
-          }
-          // ImageData 512×512 на части Android WebView рисуется чёрным квадратом.
-          // Mapbox стабильнее принимает уже готовый HTMLImageElement, как у снежинок.
-          return canvasToHtmlImage(rasterizeTreeImage(image));
-        })
-        .then((raster) => {
-          if (!raster) {
-            return;
-          }
-          try {
-            if (!map.getStyle() || map.hasImage(imageId)) {
-              return;
-            }
-            map.addImage(imageId, raster, {
-              pixelRatio: TREE_IMAGE_PIXEL_RATIO
-            });
-          } catch {
-            // Карта могла успеть уничтожиться, пока SVG грузился.
-          }
-        })
-        .catch(() => {})
-        .then(() => resolve());
+      try {
+        if (!map.getStyle() || map.hasImage(imageId)) {
+          resolve();
+          return;
+        }
+        if (rasterizeSvg) {
+          const canvas = document.createElement("canvas");
+          canvas.width = TREE_IMAGE_SIZE;
+          canvas.height = TREE_IMAGE_SIZE;
+          const context = canvas.getContext("2d", { willReadFrequently: true });
+          context.drawImage(image, 0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE);
+          map.addImage(imageId, context.getImageData(0, 0, TREE_IMAGE_SIZE, TREE_IMAGE_SIZE), {
+            pixelRatio: TREE_IMAGE_PIXEL_RATIO
+          });
+        } else {
+          map.addImage(imageId, image, {
+            pixelRatio: TREE_IMAGE_PIXEL_RATIO
+          });
+        }
+      } catch {
+        // Карта могла успеть уничтожиться, пока картинка грузилась.
+      }
+      resolve();
     };
     image.onerror = () => resolve();
     image.src = url;
@@ -327,11 +305,14 @@ function treeLayerDefinition(small = false) {
 }
 
 function ensureTreeIcons(map) {
+  const mobileTrees = isNewYearMobileDevice();
+  const treeUrl = mobileTrees ? getTreeMapImageUrl : getTreeImageUrl;
+  const loadOptions = { rasterizeSvg: !mobileTrees };
   return Promise.all([
-    loadTreeImage(map, TREE_COLOR_IMAGE_ID, getTreeImageUrl(true)),
-    loadTreeImage(map, TREE_GRAY_IMAGE_ID, getTreeImageUrl(false)),
-    loadTreeImage(map, SMALL_TREE_COLOR_IMAGE_ID, getTreeImageUrl(true, true)),
-    loadTreeImage(map, SMALL_TREE_GRAY_IMAGE_ID, getTreeImageUrl(false, true))
+    loadTreeImage(map, TREE_COLOR_IMAGE_ID, treeUrl(true), loadOptions),
+    loadTreeImage(map, TREE_GRAY_IMAGE_ID, treeUrl(false), loadOptions),
+    loadTreeImage(map, SMALL_TREE_COLOR_IMAGE_ID, treeUrl(true, true), loadOptions),
+    loadTreeImage(map, SMALL_TREE_GRAY_IMAGE_ID, treeUrl(false, true), loadOptions)
   ]).then(() => {
     try {
       if (!map.getStyle() || !map.getSource(PLACES_SOURCE_ID)) {
