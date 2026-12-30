@@ -738,6 +738,15 @@
   visibility: hidden;
 }
 
+.new-year-tree-marker--map .new-year-tree-marker__image,
+.new-year-tree-marker--map.new-year-tree-marker--color .new-year-tree-marker__image {
+  visibility: visible;
+}
+
+.new-year-tree-marker--map .new-year-tree-marker__bend {
+  display: none;
+}
+
 /* Младшая ёлка качается целиком, без нарезки на полоски. */
 .new-year-tree-marker--small .new-year-tree-marker__image {
   --tree-bend: 0deg;

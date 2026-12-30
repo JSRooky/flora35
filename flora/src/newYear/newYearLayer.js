@@ -123,15 +123,6 @@ function getTreeImageUrl(afterNewYear, small = false) {
   return resolveNewYearMediaUrl(`${publicUrl}/images/${fileName}`);
 }
 
-function getTreeMapImageUrl(afterNewYear, small = false) {
-  const publicUrl = process.env.PUBLIC_URL || "";
-  const colorVariant = afterNewYear ? "color" : "gray";
-  const fileName = small
-    ? `small-ny-tree-${colorVariant}.png`
-    : `new-year-tree-${colorVariant}.png`;
-  return resolveNewYearMediaUrl(`${publicUrl}/images/${fileName}`);
-}
-
 function regionWashLayerDefinition() {
   return {
     id: REGIONS_WASH_LAYER_ID,
@@ -305,14 +296,12 @@ function treeLayerDefinition(small = false) {
 }
 
 function ensureTreeIcons(map) {
-  const mobileTrees = isNewYearMobileDevice();
-  const treeUrl = mobileTrees ? getTreeMapImageUrl : getTreeImageUrl;
-  const loadOptions = { rasterizeSvg: !mobileTrees };
+  const loadOptions = { rasterizeSvg: true };
   return Promise.all([
-    loadTreeImage(map, TREE_COLOR_IMAGE_ID, treeUrl(true), loadOptions),
-    loadTreeImage(map, TREE_GRAY_IMAGE_ID, treeUrl(false), loadOptions),
-    loadTreeImage(map, SMALL_TREE_COLOR_IMAGE_ID, treeUrl(true, true), loadOptions),
-    loadTreeImage(map, SMALL_TREE_GRAY_IMAGE_ID, treeUrl(false, true), loadOptions)
+    loadTreeImage(map, TREE_COLOR_IMAGE_ID, getTreeImageUrl(true), loadOptions),
+    loadTreeImage(map, TREE_GRAY_IMAGE_ID, getTreeImageUrl(false), loadOptions),
+    loadTreeImage(map, SMALL_TREE_COLOR_IMAGE_ID, getTreeImageUrl(true, true), loadOptions),
+    loadTreeImage(map, SMALL_TREE_GRAY_IMAGE_ID, getTreeImageUrl(false, true), loadOptions)
   ]).then(() => {
     try {
       if (!map.getStyle() || !map.getSource(PLACES_SOURCE_ID)) {
@@ -619,6 +608,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   let disposed = false;
   const hoverMarkers = new Map();
   const fireworksTreeCovers = new Map();
+  const mobileTreeMarkers = new Map();
   let activeHoverId = null;
 
   const updateNightMapClip = (date = currentDate) => {
@@ -950,6 +940,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       nightMap.getSource(PLACES_SOURCE_ID).setData(currentPlaces);
       applyTreeLayerVisibility(nightMap);
     }
+    syncMobileTreeMarkers();
   };
 
   const treeIconScreenBox = (feature) => {
@@ -994,12 +985,102 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   };
 
   const applyTreeLayerVisibility = (targetMap) => {
-    const visibility = treeLayerVisible ? "visible" : "none";
+    // На телефоне иконки Mapbox рисуются чёрными квадратами, деревья ставим DOM-маркерами.
+    const visibility = treeLayerVisible && !mobileLayout ? "visible" : "none";
     [TREE_LAYER_ID, SMALL_TREE_LAYER_ID].forEach((layerId) => {
       if (targetMap?.getLayer?.(layerId)) {
         targetMap.setLayoutProperty(layerId, "visibility", visibility);
       }
     });
+  };
+
+  const createMobileTreeMarker = (feature) => {
+    const small = Boolean(feature.properties?.small);
+    const afterNewYear = Boolean(feature.properties?.afterNewYear);
+    const iconScale = Number(feature.properties?.iconScale);
+    const scale = Number.isFinite(iconScale) && iconScale > 0 ? iconScale : 1;
+    const sizePx = TREE_ICON_SIZE_PX * scale * (small ? SMALL_TREE_SCALE : 1);
+    const element = document.createElement("div");
+    element.className = "new-year-tree-marker new-year-tree-marker--map";
+    element.classList.toggle("new-year-tree-marker--color", afterNewYear);
+    element.classList.toggle("new-year-tree-marker--small", small);
+    element.dataset.featureId = String(feature.id);
+
+    const anchor = document.createElement("div");
+    anchor.className = "new-year-tree-marker__anchor";
+    const scaler = document.createElement("div");
+    scaler.className = "new-year-tree-marker__scaler";
+    scaler.style.setProperty("--tree-size", `${sizePx}px`);
+    const image = document.createElement("img");
+    image.className = "new-year-tree-marker__image";
+    image.alt = "";
+    image.draggable = false;
+    image.src = getTreeImageUrl(afterNewYear, small);
+    scaler.append(image);
+    anchor.appendChild(scaler);
+    element.append(anchor);
+    element.addEventListener("click", handleTreeMarkerClick);
+
+    return {
+      element,
+      image,
+      small,
+      color: afterNewYear,
+      featureId: feature.id,
+      lngLat: feature.geometry.coordinates
+    };
+  };
+
+  const positionMobileTreeMarkers = () => {
+    mobileTreeMarkers.forEach((marker) => {
+      const point = map.project(marker.lngLat);
+      marker.element.style.transform = `translate(${point.x}px, ${point.y}px)`;
+    });
+  };
+
+  const clearMobileTreeMarkers = () => {
+    mobileTreeMarkers.forEach((marker) => marker.element.remove());
+    mobileTreeMarkers.clear();
+  };
+
+  const syncMobileTreeMarkers = () => {
+    if (!mobileLayout || !treeLayerVisible) {
+      clearMobileTreeMarkers();
+      return;
+    }
+
+    const needed = new Set();
+    currentPlaces.features.forEach((feature) => {
+      if (feature?.id == null) {
+        return;
+      }
+      if (feature.properties?.small && map.getZoom() < SMALL_TREE_MIN_ZOOM) {
+        return;
+      }
+
+      needed.add(feature.id);
+      const afterNewYear = Boolean(feature.properties?.afterNewYear);
+      let marker = mobileTreeMarkers.get(feature.id);
+      if (!marker) {
+        marker = createMobileTreeMarker(feature);
+        map.getContainer().appendChild(marker.element);
+        mobileTreeMarkers.set(feature.id, marker);
+      } else if (marker.color !== afterNewYear) {
+        marker.color = afterNewYear;
+        marker.image.src = getTreeImageUrl(afterNewYear, marker.small);
+        marker.element.classList.toggle("new-year-tree-marker--color", afterNewYear);
+      }
+      marker.lngLat = feature.geometry.coordinates;
+      marker.element.hidden = hoverMarkers.has(feature.id) || fireworksTreeCovers.has(feature.id);
+    });
+
+    [...mobileTreeMarkers.keys()].forEach((featureId) => {
+      if (!needed.has(featureId)) {
+        mobileTreeMarkers.get(featureId)?.element.remove();
+        mobileTreeMarkers.delete(featureId);
+      }
+    });
+    positionMobileTreeMarkers();
   };
 
   const createFireworksTreeCover = (feature) => {
@@ -1048,6 +1129,10 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     if (!hoverMarkers.has(featureId)) {
       setTreeHoverState(featureId, false);
     }
+    const mobileMarker = mobileTreeMarkers.get(featureId);
+    if (mobileMarker) {
+      mobileMarker.element.hidden = hoverMarkers.has(featureId);
+    }
   };
 
   const clearFireworksTreeCovers = () => {
@@ -1090,6 +1175,10 @@ export function addNewYearLayer(map, isMapActive = () => true) {
         map.getContainer().appendChild(cover.element);
         fireworksTreeCovers.set(feature.id, cover);
         setTreeHoverState(feature.id, true);
+        const mobileMarker = mobileTreeMarkers.get(feature.id);
+        if (mobileMarker) {
+          mobileMarker.element.hidden = true;
+        }
       } else if (cover.color !== afterNewYear) {
         cover.color = afterNewYear;
         cover.image.src = getTreeImageUrl(afterNewYear, cover.small);
@@ -1231,6 +1320,10 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     setTreeHoverStateOnMap(map, featureId, hover);
     if (nightMapReady) {
       setTreeHoverStateOnMap(nightMap, featureId, hover);
+    }
+    const mobileMarker = mobileTreeMarkers.get(featureId);
+    if (mobileMarker) {
+      mobileMarker.element.hidden = Boolean(hover) || fireworksTreeCovers.has(featureId);
     }
   };
 
@@ -1946,6 +2039,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
       });
     }
     positionHoverMarkers();
+    positionMobileTreeMarkers();
     placeCityFireworks();
     positionFireworksTreeCovers();
     if (forceSnap) {
@@ -1965,6 +2059,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
   };
   const handleMapMove = () => {
     positionHoverMarkers();
+    positionMobileTreeMarkers();
     placeCityFireworks();
     positionFireworksTreeCovers();
     synchronizeNightMap(false);
@@ -2001,6 +2096,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
         applyTreeLayerVisibility(map);
         applyRegionFillVisibility(map);
         removeTreeHover();
+        clearMobileTreeMarkers();
         closeTreeBalloon();
         stopCityFireworks();
         if (activeEventCamera) {
@@ -2086,6 +2182,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     if (!disposed) {
       applyTreeLayerVisibility(map);
       bindTreePointer();
+      syncMobileTreeMarkers();
     }
   });
   Promise.all([loadColorTreeTemplate(false), loadColorTreeTemplate(true)]).then(() => {
@@ -2164,6 +2261,7 @@ export function addNewYearLayer(map, isMapActive = () => true) {
     }
     regionFadeStartedAt.clear();
     removeTreeHover();
+    clearMobileTreeMarkers();
     destroyNightMap();
     setMapMoving(false);
     map.off("movestart", handleUserMoveStart);
