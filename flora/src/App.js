@@ -465,6 +465,7 @@ const UserSubmissionPanel = lazy(() => import("./components/UserSubmissionPanel"
 export default function MapView() {
   const ref = useRef(null);
   const map = useRef(null);
+  const newYearLayerCleanupRef = useRef(null);
   const dataSourceModeRef = useRef(DEFAULT_DATA_SOURCE_MODE);
 
   const [popupData, setPopupData] = useState(null);
@@ -6649,6 +6650,8 @@ export default function MapView() {
       setMapReady(false);
       arealRefreshScheduledRef.current = false;
       clearBoundsLayerCache();
+      newYearLayerCleanupRef.current?.();
+      newYearLayerCleanupRef.current = null;
       if (map.current) {
         map.current.remove();
         map.current = null;
